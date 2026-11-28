@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نبيه لاكتشاف الأصوات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    width: 100%;
+    font-family: 'Almarai', sans-serif;
+    background:
+      radial-gradient(1200px 600px at 20% -10%, #16305e 0%, transparent 60%),
+      radial-gradient(1000px 500px at 100% 10%, #0d2148 0%, transparent 55%),
+      linear-gradient(180deg, #040914 0%, #071229 45%, #0a1a3a 100%);
+    color: #eaf1ff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 24px 80px;
+    position: relative;
+    overflow-x: hidden;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes floatGlow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+  @keyframes pulseRing {
+    0% { box-shadow: 0 0 0 0 rgba(59,130,246,.45); }
+    70% { box-shadow: 0 0 0 22px rgba(59,130,246,0); }
+    100% { box-shadow: 0 0 0 0 rgba(59,130,246,0); }
+  }
+  @keyframes barGrow { from { width: 0; } }
+
+  .glow-1 {
+    position: absolute; top: -120px; left: -80px; width: 420px; height: 420px;
+    border-radius: 50%; background: radial-gradient(circle, rgba(37,99,235,.35), transparent 70%);
+    filter: blur(10px); animation: floatGlow 9s ease-in-out infinite;
+  }
+  .glow-2 {
+    position: absolute; bottom: -160px; right: -100px; width: 480px; height: 480px;
+    border-radius: 50%; background: radial-gradient(circle, rgba(29,78,216,.28), transparent 70%);
+    filter: blur(10px); animation: floatGlow 11s ease-in-out infinite 1s;
+  }
+  .header { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 760px; }
+  .crown { font-size: 44px; line-height: 1; margin-bottom: 10px; filter: drop-shadow(0 6px 18px rgba(96,165,250,.5)); }
+  h1 {
+    font-weight: 800; font-size: clamp(32px, 5vw, 52px); margin: 0 0 10px;
+    background: linear-gradient(90deg, #bfdbfe, #60a5fa 45%, #93c5fd);
+    -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: .5px;
+  }
+  .subtitle { margin: 0 0 6px; font-family: 'Inter', sans-serif; font-size: 15px; letter-spacing: .06em; color: #7fa8e8; text-transform: uppercase; font-weight: 600; }
+  .credit { margin: 0; font-size: 16px; color: #9fb7e8; font-weight: 700; }
+  .credit span { font-family: 'Inter', sans-serif; font-weight: 600; color: #bfd6ff; }
+
+  .card {
+    position: relative; z-index: 1; width: 100%; max-width: 640px; margin-top: 48px;
+    background: linear-gradient(180deg, rgba(20,38,74,.65), rgba(10,20,42,.65));
+    border: 1px solid rgba(96,165,250,.22); border-radius: 24px; padding: 36px;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.04);
+    backdrop-filter: blur(10px);
+  }
+  .card-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .icon-box {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: linear-gradient(135deg, #2563eb, #1e3a8a);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .card-head-title { font-weight: 700; font-size: 18px; color: #eaf1ff; }
+  .card-head-sub { font-size: 13px; color: #8ba6d8; margin-top: 2px; }
+
+  .drop-zone {
+    margin-top: 6px; border: 1.5px dashed rgba(96,165,250,.35); border-radius: 16px;
+    padding: 26px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; background: rgba(255,255,255,.02); transition: border-color .2s;
+  }
+  .drop-zone:hover { border-color: rgba(96,165,250,.7); }
+  .drop-placeholder { display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+  .pulse-circle {
+    width: 56px; height: 56px; border-radius: 50%; background: rgba(59,130,246,.15);
+    display: flex; align-items: center; justify-content: center; animation: pulseRing 2.4s ease-in-out infinite;
+  }
+  .drop-title { font-size: 15px; color: #c3d5f7; font-weight: 700; }
+  .drop-sub { font-size: 12px; color: #6f8bc4; }
+
+  .file-info { display: none; align-items: center; gap: 12px; width: 100%; pointer-events: none; }
+  .file-info.active { display: flex; }
+  .drop-placeholder.hidden { display: none; }
+  .file-icon {
+    width: 44px; height: 44px; border-radius: 10px; background: rgba(59,130,246,.2);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .file-name { font-size: 14px; font-weight: 700; color: #eaf1ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+  .file-size { font-size: 12px; color: #7fa0d8; margin-top: 2px; }
+
+  .upload-btn {
+    width: 100%; margin-top: 18px; padding: 15px; border: none; border-radius: 14px;
+    background: linear-gradient(90deg, #1d4ed8, #2563eb); color: #fff;
+    font-family: 'Almarai', sans-serif; font-weight: 700; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 12px 24px -10px rgba(37,99,235,.6); transition: filter .15s;
+  }
+  .upload-btn:hover { filter: brightness(1.1); }
+
+  .analyzing { display: none; margin-top: 26px; flex-direction: column; align-items: center; gap: 14px; padding: 22px 0; }
+  .analyzing.active { display: flex; }
+  .spinner { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(96,165,250,.2); border-top-color: #60a5fa; animation: spin .9s linear infinite; }
+  .analyzing-text { font-size: 14px; color: #9fb7e8; font-weight: 700; }
+
+  .error-box {
+    display: none; margin-top: 22px; background: rgba(239,68,68,.12);
+    border: 1px solid rgba(248,113,113,.35); border-radius: 14px; padding: 16px 18px;
+    align-items: center; gap: 10px;
+  }
+  .error-box.active { display: flex; }
+  .error-text { font-size: 13px; color: #fca5a5; font-weight: 700; }
+
+  .results { display: none; margin-top: 28px; padding-top: 26px; border-top: 1px solid rgba(96,165,250,.18); flex-direction: column; gap: 18px; }
+  .results.active { display: flex; }
+  .results-label { font-size: 14px; font-weight: 700; color: #7fa8e8; letter-spacing: .04em; }
+  .result-row {
+    background: rgba(37,99,235,.12); border: 1px solid rgba(96,165,250,.25); border-radius: 16px;
+    padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .result-row-label { font-size: 14px; color: #9fb7e8; font-weight: 700; }
+  .result-row-value { font-size: 18px; font-weight: 800; color: #eaf1ff; }
+
+  .fire-alert {
+    display: none; background: rgba(239,68,68,.15); border: 1px solid rgba(248,113,113,.4);
+    border-radius: 14px; padding: 14px 18px; align-items: center; gap: 10px;
+  }
+  .fire-alert.active { display: flex; }
+  .fire-alert-text { font-size: 14px; color: #fca5a5; font-weight: 800; }
+
+  .metric-label-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .metric-label { font-size: 14px; color: #9fb7e8; font-weight: 700; }
+  .metric-value { font-size: 14px; color: #eaf1ff; font-weight: 800; font-family: 'Inter', sans-serif; }
+  .metric-track { height: 10px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .metric-bar { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #1d4ed8, #60a5fa); animation: barGrow 1s ease-out; }
+
+  .footer { position: relative; z-index: 1; margin-top: 32px; font-size: 12px; color: #4c6aa0; font-family: 'Inter', sans-serif; }
+</style>
+</head>
+<body>
+
+  <div class="glow-1"></div>
+  <div class="glow-2"></div>
+
+  <div class="header">
+    <div class="crown">👑</div>
+    <h1>نبيه لاكتشاف الأصوات</h1>
+    <p class="subtitle">Nabeeh Sound Detection</p>
+    <p class="credit">تم إنشاؤه عن طريق الملكة ريناد <span>Renad</span> 👑</p>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="icon-box">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3v10.5m0 0a3 3 0 1 1-3-3m3 3a3 3 0 1 0 3-3M6 12a6 6 0 0 0 12 0" stroke="#dbeafe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="card-head-title">رفع ملف صوتي</div>
+        <div class="card-head-sub">MP3, WAV, M4A</div>
+      </div>
+    </div>
+
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="audio/*" style="display:none">
+      <div class="drop-placeholder" id="dropPlaceholder">
+        <div class="pulse-circle">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0-4 4m4-4 4 4M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="drop-title">اسحب الملف هنا أو اضغط للاختيار</div>
+        <div class="drop-sub">سيتم تحليل الصوت تلقائياً بعد الرفع</div>
+      </div>
+      <div class="file-info" id="fileInfo">
+        <div class="file-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" stroke="#bfdbfe" stroke-width="1.6"/></svg>
+        </div>
+        <div style="text-align:right;overflow:hidden">
+          <div class="file-name" id="fileName"></div>
+          <div class="file-size" id="fileSize"></div>
+        </div>
+      </div>
+    </div>
+
+    <button class="upload-btn" id="uploadBtn" type="button">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0-4 4m4-4 4 4M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      تحميل ملف صوتي
+    </button>
+
+    <div class="analyzing" id="analyzingBox">
+      <div class="spinner"></div>
+      <div class="analyzing-text">جاري تحليل الصوت...</div>
+    </div>
+
+    <div class="error-box" id="errorBox">
+      <span style="font-size:18px">⚠️</span>
+      <div class="error-text" id="errorText"></div>
+    </div>
+
+    <div class="results" id="resultsBox">
+      <div class="results-label">نتائج التحليل</div>
+
+      <div class="result-row">
+        <span class="result-row-label">التصنيف</span>
+        <span class="result-row-value" id="classificationValue"></span>
+      </div>
+
+      <div class="fire-alert" id="fireAlert">
+        <span style="font-size:20px">🚨</span>
+        <span class="fire-alert-text">احتمال إنذار حريق — تحقق فورًا</span>
+      </div>
+
+      <div>
+        <div class="metric-label-row">
+          <span class="metric-label">مستوى الثقة (Confidence)</span>
+          <span class="metric-value" id="confidenceValue"></span>
+        </div>
+        <div class="metric-track"><div class="metric-bar" id="confidenceBar"></div></div>
+      </div>
+
+      <div>
+        <div class="metric-label-row">
+          <span class="metric-label">احتمال إنذار حريق</span>
+          <span class="metric-value" id="fireProbValue"></span>
+        </div>
+        <div class="metric-track"><div class="metric-bar" id="fireProbBar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Nabeeh Sound Detection · Made by Queen Renad</div>
+
+<script>
+  // ✅ أسماء العرض بالعربي — لازم تطابق label_map اللي بالموديل (export_metadata_v2.json)
+  const CATEGORY_LABELS = {
+    doorbell: 'جرس الباب',
+    knock: 'طرق على الباب',
+    baby_cry: 'بكاء طفل',
+    fire_alarm: 'إنذار حريق',
+    adhan: 'أذان',
+    quran_recitation: 'تلاوة قرآن',
+    na: 'غير معروف / بدون تصنيف',
+  };
+
+  // ⚠️ عدّلي هذا الرابط لعنوان سيرفرك الفعلي (محلي الآن، أو رابط النشر لاحقًا)
+  // ✅ رابط نسبي — يشتغل تلقائيًا من نفس السيرفر أياً كان رابطه (محلي أو منشور)
+  const API_URL = '/predict';
+
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const uploadBtn = document.getElementById('uploadBtn');
+  const dropPlaceholder = document.getElementById('dropPlaceholder');
+  const fileInfo = document.getElementById('fileInfo');
+  const fileNameEl = document.getElementById('fileName');
+  const fileSizeEl = document.getElementById('fileSize');
+  const analyzingBox = document.getElementById('analyzingBox');
+  const errorBox = document.getElementById('errorBox');
+  const errorText = document.getElementById('errorText');
+  const resultsBox = document.getElementById('resultsBox');
+  const classificationValue = document.getElementById('classificationValue');
+  const fireAlert = document.getElementById('fireAlert');
+  const confidenceValue = document.getElementById('confidenceValue');
+  const confidenceBar = document.getElementById('confidenceBar');
+  const fireProbValue = document.getElementById('fireProbValue');
+  const fireProbBar = document.getElementById('fireProbBar');
+
+  function triggerFilePick() { fileInput.click(); }
+  dropZone.addEventListener('click', triggerFilePick);
+  uploadBtn.addEventListener('click', triggerFilePick);
+
+  fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const sizeKb = file.size / 1024;
+    const sizeLabel = sizeKb > 1024 ? (sizeKb / 1024).toFixed(1) + ' MB' : Math.round(sizeKb) + ' KB';
+
+    fileNameEl.textContent = file.name;
+    fileSizeEl.textContent = sizeLabel;
+    dropPlaceholder.classList.add('hidden');
+    fileInfo.classList.add('active');
+
+    analyzingBox.classList.add('active');
+    resultsBox.classList.remove('active');
+    errorBox.classList.remove('active');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch(API_URL, { method: 'POST', body: formData });
+
+      if (!response.ok) {
+        let detail = `تعذّر التحليل (رمز الخطأ ${response.status})`;
+        try {
+          const errBody = await response.json();
+          if (errBody && errBody.detail) detail = errBody.detail;
+        } catch (_) {}
+        throw new Error(detail);
+      }
+
+      const result = await response.json();
+      const displayLabel = CATEGORY_LABELS[result.label] || result.label;
+      const confidence = Math.round(result.confidence * 100);
+      const fireProb = Math.round(result.fire_alarm_probability * 100);
+
+      classificationValue.textContent = displayLabel;
+      confidenceValue.textContent = confidence + '%';
+      confidenceBar.style.width = confidence + '%';
+      fireProbValue.textContent = fireProb + '%';
+      fireProbBar.style.width = fireProb + '%';
+      fireAlert.classList.toggle('active', !!result.fire_alarm_safety_flag);
+
+      analyzingBox.classList.remove('active');
+      resultsBox.classList.add('active');
+    } catch (err) {
+      analyzingBox.classList.remove('active');
+      resultsBox.classList.remove('active');
+      errorText.textContent = err && err.message
+        ? err.message
+        : 'تعذّر الاتصال بالسيرفر — تأكدي إن الـ API شغّال (uvicorn app:app --reload)';
+      errorBox.classList.add('active');
+    }
+  });
+</script>
+</body>
+</html>
