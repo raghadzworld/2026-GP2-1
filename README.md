@@ -2,7 +2,7 @@
 
 Nabeeh is an assistive system for deaf and hard-of-hearing (DHH) users. A wearable bracelet listens to the sounds around the user, and this Android application classifies them and alerts the user to the important ones through vibration and on-screen notifications. The application is fully in Arabic.
 
-This repository contains the Flutter mobile application and the Firebase Cloud Functions. The bracelet firmware is in a separate repository: [Nabeeh-Watch](https://github.com/lRenadl/Nabeeh-Watch).
+This repository contains the Flutter mobile application, the Firebase Cloud Functions, the sound classification API with its trained model files, and the notebook used to train the model. The bracelet firmware is in a separate repository: [Nabeeh-Watch](https://github.com/lRenadl/Nabeeh-Watch).
 
 ## Detected Sounds
 
@@ -48,7 +48,7 @@ flowchart LR
 |---|---|
 | Mobile app | Flutter (Dart), Android |
 | Backend | Firebase Authentication, Cloud Firestore, Cloud Functions (Node.js 22) |
-| Sound classification | Python, TensorFlow, YAMNet embeddings with a trained classifier head, served on Google Cloud Run |
+| Sound classification | Python, TensorFlow, YAMNet embeddings with a trained classifier head, served with FastAPI on Google Cloud Run |
 | Speech | Azure Speech Services (speech-to-text), ElevenLabs (text-to-speech) |
 | Maps | OpenStreetMap through `flutter_map` and `geolocator` |
 | Bracelet | LILYGO T-Watch S3 Plus (ESP32-S3), see [Nabeeh-Watch](https://github.com/lRenadl/Nabeeh-Watch) |
@@ -64,6 +64,8 @@ flowchart LR
 | `lib/widgets/` | Shared widgets, including the sign language video components |
 | `assets/` | Fonts, images, and sign language videos |
 | `functions/` | Firebase Cloud Functions that send the app's emails (verification, password reset, welcome) |
+| `api/` | Sound classification API (FastAPI) deployed on Google Cloud Run, with the trained models in `api/artifacts/` |
+| `model/` | Google Colab notebooks that train the sound classification models |
 
 ## Getting Started
 
@@ -118,13 +120,52 @@ firebase deploy --only functions
 
 ## Classification API
 
-The app sends each audio chunk to the API defined in `lib/services/event_classifier_service.dart`.
+The API in `api/` receives the audio chunks from the app and returns the detected sound. The app's copy of the service URL is in `lib/services/event_classifier_service.dart`.
 
-- **Endpoint:** `POST /predict_stream`
-- **Request:** multipart form with a WAV file in the field `file` (16 kHz mono, 3 seconds)
-- **Response:** JSON with `label`, `should_alert`, and `fire_alarm_safety_flag`
+### How a Chunk Is Classified
 
-The model behind the API uses YAMNet embeddings with a trained classifier head. It reached 85.85% accuracy on the public test set and 80.56% on bracelet recordings from sources it never heard during training.
+1. The audio is resampled to 16 kHz, trimmed, and normalized to −20 LUFS. Chunks that are too quiet return `na`.
+2. The chunk is split into 0.96-second windows, each window is turned into a YAMNet embedding, and the classifier head averages the predictions of all windows.
+3. If the result is Athan or Quran recitation, the chunk is checked again with longer windows (3.0 s and 2.4 s), which separate the two better.
+4. If the result is a knock or background sound with a confidence below 0.85, a sequence model (`knock_vs_na_temporal.keras`) reads the windows in order and makes the final decision.
+5. A sound triggers an alert only if its confidence reaches 0.6, or 0.493 for the fire alarm, which has a lower threshold so it is not missed.
+
+### Endpoints
+
+| Endpoint | Description |
+|---|---|
+| `POST /predict_stream` | Used by the app. Multipart form with a WAV file in the field `file` (3 seconds). Returns `label`, `should_alert`, `confidence`, and `fire_alarm_safety_flag` |
+| `POST /predict` | Classifies a full audio file and returns the probability of every class |
+| `GET /` and `GET /health` | Service status and model information |
+| `GET /demo`, `GET /live` | Browser pages for testing with an uploaded file or the computer's microphone |
+
+### Run Locally
+
+```bash
+cd api
+pip install -r requirements.txt
+uvicorn app:app --host 0.0.0.0 --port 8080
+```
+
+### Deploy to Google Cloud Run
+
+```bash
+cd api
+gcloud run deploy nabeeh-api-v3-watch-seq --source . --region us-central1 --memory 2Gi --cpu 2 --timeout 300 --allow-unauthenticated
+```
+
+After deploying, set `_baseUrl` in `lib/services/event_classifier_service.dart` to the new service URL. More deployment options, such as environment variables that switch the sequence model or the quiet-chunk check off, are in `api/DEPLOY_v3.md`.
+
+## Sound Classification Model
+
+The notebooks in `model/` run on Google Colab and read the dataset from Google Drive.
+
+| Notebook | Description |
+|---|---|
+| `Nabeeh_Model_v3_watch.ipynb` | The final model: preprocessing, class balancing, source-level data split, YAMNet embedding extraction, classifier training, evaluation, the 3-second chunk test, and export of `event_classifier_v3_watch.keras` |
+| `Nabeeh_Sequence_Model.ipynb` | The knock-vs-background sequence model, `knock_vs_na_temporal.keras`: a GRU over the YAMNet embeddings of a recording, used by the API when the classifier predicts Door Knock or Background with a confidence below 0.85 |
+
+The model reached 85.85% accuracy on the public test set and 80.56% on bracelet recordings from sources it never heard during training.
 
 ## Team
 
