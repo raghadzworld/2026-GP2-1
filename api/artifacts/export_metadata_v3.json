@@ -1,0 +1,50 @@
+{
+  "yamnet_handle": "https://tfhub.dev/google/yamnet/1",
+  "window_sec": 0.96,
+  "hop_sec": 0.48,
+  "window_overrides": {
+    "adhan": {
+      "window_sec": 3.0,
+      "hop_sec": 1.5
+    },
+    "quran_recitation": {
+      "window_sec": 2.4,
+      "hop_sec": 0.6
+    },
+    "doorbell": {
+      "window_sec": 0.96,
+      "hop_sec": 0.48
+    },
+    "knock": {
+      "window_sec": 0.96,
+      "hop_sec": 0.48
+    },
+    "baby_cry": {
+      "window_sec": 0.96,
+      "hop_sec": 0.48
+    },
+    "fire_alarm": {
+      "window_sec": 0.96,
+      "hop_sec": 0.48
+    },
+    "na": {
+      "window_sec": 0.96,
+      "hop_sec": 0.48
+    }
+  },
+  "default_confidence_threshold": 0.6,
+  "fire_alarm_threshold": 0.4933914542198181,
+  "label_map": {
+    "doorbell": 0,
+    "knock": 1,
+    "baby_cry": 2,
+    "fire_alarm": 3,
+    "adhan": 4,
+    "quran_recitation": 5,
+    "na": 6
+  },
+  "trained_with_watch_audio": true,
+  "watch_sample_weight": 2.0,
+  "trained_on": "all data (public train/val/test + all watch recordings)",
+  "epochs": 17
+}
