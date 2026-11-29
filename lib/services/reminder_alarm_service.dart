@@ -274,6 +274,173 @@ String buildWatchSchedulePayload(Iterable<Map<String, dynamic>> metas) {
   return entries.join(';');
 }
 
+/// التذكيرات اللي وصل وقتها والتطبيق مفتوح قدّام المستخدم — يعرضها
+/// ReminderBanner داخل التطبيق. فاضية = ما فيه بانر.
+///
+/// ليش نحتاجها: لما التطبيق مفتوح، بعض الأنظمة (HyperOS/MIUI خصوصًا) تخفي
+/// الإشعار المنبثق للتطبيق اللي بالواجهة، فيوصل الإشعار لشريط الإشعارات
+/// بصمت وما ينتبه له المستخدم.
+final ValueNotifier<List<String>> inAppReminderLabels =
+    ValueNotifier<List<String>>(const []);
+
+/// تذكير واحد موعده قادم — slotId هو رقم إشعاره المجدول عند النظام.
+class _UpcomingReminder {
+  final int slotId;
+  final String label;
+  final int hour24;
+  final int minute;
+
+  /// null = تذكير غير متكرر
+  final int? weekday;
+
+  const _UpcomingReminder({
+    required this.slotId,
+    required this.label,
+    required this.hour24,
+    required this.minute,
+    this.weekday,
+  });
+}
+
+/// مؤقّت يشتغل بس والتطبيق بالواجهة: ينتظر أقرب تذكير قادم ويعرضه
+/// داخل التطبيق بدل إشعار النظام — عشان ما يوصل التذكير مرتين.
+///
+/// يشتغل قبل الموعد بثانيتين: يعرض البانر، ويشيل إشعار النظام لهذي المرة
+/// (والمتكرر يرجع ينجدول للأسبوع الجاي). لو التطبيق مو بالواجهة وقتها ما
+/// نلمس شي، وإشعار النظام يطلع عادي.
+class _InAppReminderTimer {
+  static const _kLead = Duration(seconds: 2);
+  static Timer? _timer;
+  static AppLifecycleListener? _lifecycle;
+
+  static void start() {
+    _lifecycle ??= AppLifecycleListener(
+      onResume: () => unawaited(arm()),
+      onPause: cancel,
+      onHide: cancel,
+    );
+    unawaited(arm());
+  }
+
+  static void cancel() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  /// يحسب أقرب موعد قادم من التذكيرات المحفوظة ويضبط المؤقّت عليه.
+  /// [notBefore]: يتجاهل أي موعد مو بعده (عشان ما نرجع لتذكير عرضناه للتو).
+  static Future<void> arm({DateTime? notBefore}) async {
+    cancel();
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final now = tz.TZDateTime.now(tz.local);
+    final reference = notBefore != null && notBefore.isAfter(now) ? notBefore : now;
+    tz.TZDateTime? nearest;
+    final dueAtNearest = <_UpcomingReminder>[];
+
+    for (final key in prefs.getKeys()) {
+      if (!key.startsWith(_kReminderMetaPrefsPrefix)) continue;
+      final base = int.tryParse(key.substring(_kReminderMetaPrefsPrefix.length));
+      final raw = prefs.getString(key);
+      if (base == null || raw == null) continue;
+      try {
+        final meta = jsonDecode(raw) as Map<String, dynamic>;
+        final hour24 = meta['hour24'] as int;
+        final minute = meta['minute'] as int;
+        final label = meta['label'] as String? ?? 'تذكير';
+        final weekdays = _weekdaysOf(
+          List<String>.from(meta['daysActive'] as List? ?? const []),
+        );
+
+        final candidates = <(tz.TZDateTime, _UpcomingReminder)>[];
+        if (weekdays.isEmpty) {
+          // غير متكرر: موعده المحفوظ بالضبط — لو فات خلاص نتجاهله.
+          final iso = meta['oneShotAtIso'] as String?;
+          final at = iso == null ? null : DateTime.tryParse(iso);
+          if (at == null) continue;
+          candidates.add((
+            tz.TZDateTime.from(at, tz.local),
+            _UpcomingReminder(
+              slotId: base,
+              label: label,
+              hour24: hour24,
+              minute: minute,
+            ),
+          ));
+        } else {
+          for (final w in weekdays) {
+            candidates.add((
+              _nextInstanceOf(hour24, minute, weekday: w),
+              _UpcomingReminder(
+                slotId: base + w,
+                label: label,
+                hour24: hour24,
+                minute: minute,
+                weekday: w,
+              ),
+            ));
+          }
+        }
+
+        for (final (at, reminder) in candidates) {
+          if (!at.isAfter(reference)) continue;
+          if (nearest == null || at.isBefore(nearest)) {
+            nearest = at;
+            dueAtNearest
+              ..clear()
+              ..add(reminder);
+          } else if (at.isAtSameMomentAs(nearest)) {
+            dueAtNearest.add(reminder);
+          }
+        }
+      } catch (e) {
+        debugPrint('_InAppReminderTimer.arm($key): $e');
+      }
+    }
+
+    final target = nearest;
+    if (target == null) return;
+
+    var delay = target.difference(now) - _kLead;
+    if (delay.isNegative) delay = Duration.zero;
+
+    _timer = Timer(delay, () async {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        inAppReminderLabels.value =
+            List.unmodifiable(dueAtNearest.map((r) => r.label));
+        await _suppressSystemNotifications(dueAtNearest);
+      }
+      unawaited(arm(notBefore: target));
+    });
+  }
+
+  /// يشيل إشعار النظام لهذي المرة بس: يلغيه (سواء كان مجدول أو انعرض
+  /// للتو)، والمتكرر يرجع ينجدول — وقتنا الحين قبل الموعد بثواني و
+  /// _nextInstanceOf يتخطّى ٥ ثواني قدّام، فيروح للأسبوع الجاي مباشرة.
+  static Future<void> _suppressSystemNotifications(
+    List<_UpcomingReminder> reminders,
+  ) async {
+    for (final r in reminders) {
+      try {
+        await _notifications.cancel(id: r.slotId);
+        final weekday = r.weekday;
+        if (weekday != null) {
+          await _scheduleOne(
+            id: r.slotId,
+            label: r.label,
+            at: _nextInstanceOf(r.hour24, r.minute, weekday: weekday),
+            matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+          );
+        }
+      } catch (e) {
+        debugPrint('_suppressSystemNotifications(${r.slotId}): $e');
+      }
+    }
+  }
+}
+
 class ReminderAlarmService {
   static Future<void>? _ready;
 
@@ -339,6 +506,7 @@ class ReminderAlarmService {
     }
 
     await _rearmSavedReminders();
+    _InAppReminderTimer.start();
   }
 
   /// يجدول التذكير: إشعارًا مجدولًا لكل يوم مفعّل (متكرر أسبوعيًا بشكل
@@ -384,6 +552,7 @@ class ReminderAlarmService {
     await prefs.setString('$_kReminderMetaPrefsPrefix$base', jsonEncode(meta));
 
     await _scheduleWatchPing(base, meta);
+    await _InAppReminderTimer.arm();
     await pushScheduleToWatch();
   }
 
@@ -394,6 +563,7 @@ class ReminderAlarmService {
     await AndroidAlarmManager.cancel(base);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('$_kReminderMetaPrefsPrefix$base');
+    await _InAppReminderTimer.arm();
     await pushScheduleToWatch();
   }
 
