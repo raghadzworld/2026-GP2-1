@@ -20,6 +20,7 @@ import 'services/listening_background_service.dart';
 import 'services/reminder_alarm_service.dart';
 import 'services/watch_link.dart';
 import 'widgets/watch_battery_banner.dart';
+import 'widgets/reminder_banner.dart';
 import 'services/notification_tap_handler.dart';
 
 void main() async {
@@ -85,9 +86,13 @@ class NabeehApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       navigatorKey: appNavigatorKey,
       theme: _buildTheme(),
-      // بانر شحن الساعة المنخفض فوق كل الشاشات
+      // بانر شحن الساعة المنخفض + بانر التذكير فوق كل الشاشات
       builder: (context, child) => Stack(
-        children: [child ?? const SizedBox.shrink(), const WatchBatteryBanner()],
+        children: [
+          child ?? const SizedBox.shrink(),
+          const WatchBatteryBanner(),
+          const ReminderBanner(),
+        ],
       ),
       initialRoute: AppRoutes.splash,
       onGenerateRoute: (settings) {
