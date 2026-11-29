@@ -8,6 +8,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_auth
   firebase_core
   flutter_blue_plus_winrt
+  flutter_secure_storage_windows
   flutter_sound
   geolocator_windows
   permission_handler_windows

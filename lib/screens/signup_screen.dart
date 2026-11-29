@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -221,26 +222,30 @@ class _SignupScreenState extends State<SignupScreen>
         idToken: googleAuth.idToken,
       );
 
-      final userCredential = await FirebaseAuth.instance.signInWithCredential(
-        credential,
-      );
-      final user = userCredential.user;
+      // بدون إنترنت Firebase يعيد المحاولة بلا نهاية، فنحدّ الانتظار بـ 30 ثانية
+      final (user, doc) = await () async {
+        final userCredential = await FirebaseAuth.instance
+            .signInWithCredential(credential);
+        final user = userCredential.user;
+        if (user == null) return (null, null);
 
-      if (user == null) {
+        final docRef = FirebaseFirestore.instance
+            .collection('User')
+            .doc(user.uid);
+        final doc = await docRef.get();
+        if (!doc.exists) {
+          await docRef.set({
+            'FullName': user.displayName ?? '',
+            'Email': user.email ?? '',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+        return (user, doc);
+      }().timeout(const Duration(seconds: 30));
+
+      if (user == null || doc == null) {
         if (mounted) setState(() => _isLoading = false);
         return;
-      }
-
-      final docRef = FirebaseFirestore.instance
-          .collection('User')
-          .doc(user.uid);
-      final doc = await docRef.get();
-      if (!doc.exists) {
-        await docRef.set({
-          'FullName': user.displayName ?? '',
-          'Email': user.email ?? '',
-          'createdAt': FieldValue.serverTimestamp(),
-        });
       }
 
       if (mounted) {
@@ -251,6 +256,14 @@ class _SignupScreenState extends State<SignupScreen>
             'welcomeName': user.displayName ?? '',
             'isNewUser': !doc.exists,
           },
+        );
+      }
+    } on TimeoutException {
+      await FirebaseAuth.instance.signOut();
+      if (mounted) {
+        setState(
+          () => _formError =
+              'تعذّر إنشاء الحساب عبر Google، تأكد من اتصالك بالإنترنت وحاول مرة أخرى',
         );
       }
     } on GoogleSignInException catch (e) {
