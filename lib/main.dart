@@ -81,7 +81,7 @@ class NabeehApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Nabeeh - نبيه',
+      title: 'نبيه | Nabeeh',
       debugShowCheckedModeBanner: false,
       navigatorKey: appNavigatorKey,
       theme: _buildTheme(),

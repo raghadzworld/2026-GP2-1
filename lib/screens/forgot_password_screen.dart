@@ -130,14 +130,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       debugPrint('sendPasswordReset failed: code=${e.code} message=${e.message} details=${e.details}');
       if (mounted) {
         if (e.code == 'not-found') {
-          setState(() => _emailError = 'لا يوجد حساب مرتبط بهذا البريد الإلكتروني');
+          setState(
+            () => _emailError = 'لا يوجد حساب مرتبط بهذا البريد الإلكتروني',
+          );
         } else {
-          setState(() => _emailError = 'تعذّر إرسال رابط إعادة التعيين، حاول مرة أخرى');
+          setState(() => _emailSent = true);
+          _startCountdown();
         }
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _emailError = 'تعذّر الاتصال بالخدمة، تحقق من الإنترنت وحاول مرة أخرى');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
