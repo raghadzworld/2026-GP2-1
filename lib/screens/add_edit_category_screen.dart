@@ -35,6 +35,7 @@ class AddEditCategoryScreen extends StatefulWidget {
 class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
   late final CategoryService _service;
   late TextEditingController _nameController;
+  final ScrollController _scrollController = ScrollController();
   late List<SoundSettingModel> _sounds;
   LocationTriggerModel? _locationTrigger;
   bool _isSaving = false;
@@ -74,14 +75,27 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  /// يعرض خطأ الاسم ويرجّع المستخدم لأعلى الصفحة عشان يشوف الخطأ
+  void _showNameError(String message) {
+    setState(() => _nameError = message);
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   Future<void> _handleSave() async {
     final trimmedName = _nameController.text.trim();
 
     if (trimmedName.isEmpty) {
-      setState(() => _nameError = 'الرجاء إدخال اسم المجموعة');
+      _showNameError('الرجاء إدخال اسم المجموعة');
       return;
     }
 
@@ -90,7 +104,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
         c.id != widget.category?.id);
 
     if (isDuplicate) {
-      setState(() => _nameError = 'يوجد مجموعة بهذا الاسم، اختر اسماً مختلفاً');
+      _showNameError('يوجد مجموعة بهذا الاسم، اختر اسماً مختلفاً');
       return;
     }
 
@@ -160,6 +174,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                 child: DefaultTextStyle.merge(
                   style: const TextStyle(fontFamily: 'IBMPlexSansArabic'),
                   child: SingleChildScrollView(
+                    controller: _scrollController,
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsets.fromLTRB(
@@ -593,11 +608,8 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
     }
   }
 
-  /// سويتش مخصص: لو إنذار الحريق يظهر القفل داخل الزر (على الـ thumb)
-/// سويتش مخصص: لو إنذار الحريق يظهر القفل واضح داخل الزر (على الـ thumb)
-/// سويتش مخصص: لو إنذار الحريق يظهر القفل داخل الزر (على الـ thumb)
-/// سويتش مخصص: لو إنذار الحريق يظهر القفل داخل الزر (على الـ thumb)
-Widget _buildSoundSwitch({
+  /// سويتش مخصص: لو إنذار الحريق يظهر مفعّل (أزرق) مع قفل داخل الزر (على الـ thumb)
+  Widget _buildSoundSwitch({
   required bool value,
   required bool locked,
   required ValueChanged<bool>? onChanged,
@@ -614,15 +626,15 @@ Widget _buildSoundSwitch({
     );
   }
 
-  // مقفول: اللون الرمادي الأصلي + القفل داخل الـ thumb
+  // مقفول: نفس لون المفعّل (أزرق) + القفل داخل الـ thumb
   return Theme(
     data: Theme.of(context).copyWith(
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.all(NabeehColors.slate400),
-        trackColor: WidgetStateProperty.all(NabeehColors.slate300),
+        thumbColor: WidgetStateProperty.all(NabeehColors.background),
+        trackColor: WidgetStateProperty.all(NabeehColors.darkBlue),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
         thumbIcon: WidgetStateProperty.all(
-          const Icon(LucideIcons.lock, size: 14, color: Colors.white),
+          const Icon(LucideIcons.lock, size: 14, color: NabeehColors.darkBlue),
         ),
       ),
     ),
@@ -670,14 +682,32 @@ Widget _buildSoundSwitch({
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  sound.name,
-                  style: TextStyle(
-                    fontFamily: 'IBMPlexSansArabic',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: sound.isEnabled ? NabeehColors.dark : NabeehColors.slate500,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      sound.name,
+                      style: TextStyle(
+                        fontFamily: 'IBMPlexSansArabic',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: sound.isEnabled ? NabeehColors.dark : NabeehColors.slate500,
+                      ),
+                    ),
+                    if (isFireAlarm) ...[
+                      const SizedBox(height: 2),
+                      const Text(
+                        'مفعّل دائماً لسلامتك',
+                        style: TextStyle(
+                          fontFamily: 'IBMPlexSansArabic',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: NabeehColors.darkBlue,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               _buildSoundSwitch(
