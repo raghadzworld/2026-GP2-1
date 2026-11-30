@@ -65,7 +65,7 @@ flowchart LR
 | `assets/` | Fonts, images, and sign language videos |
 | `functions/` | Firebase Cloud Functions that send the app's emails (verification, password reset, welcome) |
 | `api/` | Sound classification API (FastAPI) deployed on Google Cloud Run, with the trained models in `api/artifacts/` |
-| `model/` | Google Colab notebooks that train the sound classification models |
+| `model/` | Google Colab notebook that trains the sound classification model |
 
 ## Getting Started
 
@@ -80,8 +80,8 @@ flowchart LR
 
 1. Clone the repository and install the dependencies:
    ```bash
-   git clone https://github.com/raghadzworld/nabeeh_app.git
-   cd nabeeh_app
+   git clone https://github.com/raghadzworld/2026-GP2-1.git
+   cd 2026-GP2-1
    flutter pub get
    ```
 2. Connect the app to your Firebase project. This generates `lib/firebase_options.dart` and `android/app/google-services.json`:
@@ -158,12 +158,11 @@ After deploying, set `_baseUrl` in `lib/services/event_classifier_service.dart` 
 
 ## Sound Classification Model
 
-The notebooks in `model/` run on Google Colab and read the dataset from Google Drive.
+The notebook in `model/` runs on Google Colab and reads the dataset from Google Drive.
 
 | Notebook | Description |
 |---|---|
 | `Nabeeh_Model_v3_watch.ipynb` | The final model: preprocessing, class balancing, source-level data split, YAMNet embedding extraction, classifier training, evaluation, the 3-second chunk test, and export of `event_classifier_v3_watch.keras` |
-| `Nabeeh_Sequence_Model.ipynb` | The knock-vs-background sequence model, `knock_vs_na_temporal.keras`: a GRU over the YAMNet embeddings of a recording, used by the API when the classifier predicts Door Knock or Background with a confidence below 0.85 |
 
 The model reached 85.85% accuracy on the public test set and 80.56% on bracelet recordings from sources it never heard during training.
 
