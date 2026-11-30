@@ -47,6 +47,33 @@ class WatchAudioSocket {
     Duration timeout = const Duration(seconds: 3),
     bool Function()? cancelled,
   }) async {
+    final found = await _guardedMdns(() => _discoverByMdns(timeout, cancelled));
+    if (found != null) return found;
+    if (cancelled?.call() ?? false) return null;
+    return discoverWatchHostByScan(timeout: timeout, cancelled: cancelled);
+  }
+
+  // Some networks (e.g. phone hotspots) reject multicast sends with EPERM, and
+  // multicast_dns can raise that outside our try/catch.
+  static Future<String?> _guardedMdns(Future<String?> Function() body) {
+    final completer = Completer<String?>();
+    runZonedGuarded(
+      () async {
+        final result = await body();
+        if (!completer.isCompleted) completer.complete(result);
+      },
+      (e, _) {
+        debugPrint('Watch mDNS discovery failed: $e');
+        if (!completer.isCompleted) completer.complete(null);
+      },
+    );
+    return completer.future;
+  }
+
+  static Future<String?> _discoverByMdns(
+    Duration timeout,
+    bool Function()? cancelled,
+  ) async {
     final client = MDnsClient();
     try {
       await client.start();
@@ -76,8 +103,7 @@ class WatchAudioSocket {
     } finally {
       client.stop();
     }
-    if (cancelled?.call() ?? false) return null;
-    return discoverWatchHostByScan(timeout: timeout, cancelled: cancelled);
+    return null;
   }
 
   /// Fallback for networks that block multicast DNS. The probe is limited to

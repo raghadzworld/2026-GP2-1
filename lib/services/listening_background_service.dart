@@ -358,7 +358,7 @@ void onListeningServiceStart(ServiceInstance service) async {
     } else if (watchLink.needsPairing.value) {
       // المفتاح انرفض/انمسح — إعادة الاتصال ما راح تنجح لين تعيد الإقران.
       statusText = kWatchRepairMessage;
-      setNotification('الساعة تحتاج إعادة إقران');
+      setNotification('الساعة تحتاج إعادة ربط');
     } else {
       pcmBuffer.clear();
       audioLevel = 0.0;
@@ -419,7 +419,7 @@ void onListeningServiceStart(ServiceInstance service) async {
       isListening = false;
       statusText = watchLink.needsPairing.value
           ? kWatchRepairMessage
-          : 'تعذّر الاتصال بالساعة — تأكدي من الشبكة';
+          : 'تعذّر الاتصال بالساعة — تأكد من أن الجوال والساعة على نفس الشبكة';
       emitUpdate();
       await service.stopSelf();
     }
