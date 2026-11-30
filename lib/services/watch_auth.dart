@@ -11,7 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// الرسالة اللي تنعرض لما الساعة تحتاج إقران من جديد.
 const kWatchRepairMessage =
-    'أعيدي الإقران من الساعة: الإعدادات ← الإنترنت ← نسيان إقران الجوال';
+    'أعد ربط الساعة: من الإعدادات في الساعة اضغط "إلغاء ارتباط الهاتف"';
 
 enum WatchAuthFailure {
   /// ما فيه مفتاح محفوظ والساعة ما أرسلت PAIR.
