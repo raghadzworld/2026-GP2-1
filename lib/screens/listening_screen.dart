@@ -9,6 +9,7 @@ import '../services/listening_background_service.dart';
 import '../services/location_category_switcher.dart';
 import '../services/sign_language_mode.dart';
 import '../services/watch_audio_socket.dart';
+import '../services/watch_auth.dart';
 import '../services/watch_link.dart';
 import '../widgets/sign_language_box.dart';
 
@@ -28,8 +29,10 @@ class _ListeningScreenState extends State<ListeningScreen>
   bool isListening = false;
   bool _isConnecting = false;
   bool _serviceAcknowledged = false;
+  bool _pairingErrorShown = false;
   double _audioLevel = 0.0;
-  String detectedSound = 'اضغط على المايك لبدء الاستماع من الساعة';
+  static const _idleText = 'اضغط على المايك لبدء الاستماع من الساعة';
+  String detectedSound = _idleText;
   List<Map<String, dynamic>> _detections = [];
 
   @override
@@ -66,10 +69,26 @@ class _ListeningScreenState extends State<ListeningScreen>
         serviceIsConnecting ||
         serviceIsListening ||
         (statusText != null && statusText != 'الميكروفون متوقف');
+    final connectionFailed =
+        _isConnecting &&
+        !serviceIsConnecting &&
+        !serviceIsListening &&
+        statusText != null &&
+        statusText != 'الميكروفون متوقف';
+    final needsPairing = statusText == kWatchRepairMessage;
+    final pairingJustLost =
+        needsPairing && serviceIsListening && !_pairingErrorShown;
+    _pairingErrorShown = needsPairing;
     setState(() {
-      isListening = event['isListening'] as bool? ?? false;
-      _isConnecting = event['isConnecting'] as bool? ?? false;
-      detectedSound = event['statusText'] as String? ?? detectedSound;
+      isListening = serviceIsListening;
+      _isConnecting = serviceIsConnecting;
+      if (connectionFailed) {
+        detectedSound = _idleText;
+      } else if (needsPairing) {
+        detectedSound = 'الساعة تحتاج إعادة ربط';
+      } else {
+        detectedSound = statusText ?? detectedSound;
+      }
       _audioLevel = (event['audioLevel'] as num?)?.toDouble() ?? 0.0;
       final rawDetections = event['detections'] as List?;
       if (rawDetections != null) {
@@ -83,6 +102,19 @@ class _ListeningScreenState extends State<ListeningScreen>
     } else {
       _waveController.stop();
     }
+    if (connectionFailed || pairingJustLost) _showError(statusText!);
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: const TextStyle(fontFamily: 'IBMPlexSansArabic'),
+        ),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 
   Future<void> _loadWatchIp() async {
