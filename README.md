@@ -127,8 +127,7 @@ The API in `api/` receives the audio chunks from the app and returns the detecte
 1. The audio is resampled to 16 kHz, trimmed, and normalized to −20 LUFS. Chunks that are too quiet return `na`.
 2. The chunk is split into 0.96-second windows, each window is turned into a YAMNet embedding, and the classifier head averages the predictions of all windows.
 3. If the result is Athan or Quran recitation, the chunk is checked again with longer windows (3.0 s and 2.4 s), which separate the two better.
-4. If the result is a knock or background sound with a confidence below 0.85, a sequence model (`knock_vs_na_temporal.keras`) reads the windows in order and makes the final decision.
-5. A sound triggers an alert only if its confidence reaches 0.6, or 0.493 for the fire alarm, which has a lower threshold so it is not missed.
+4. A sound triggers an alert only if its confidence reaches 0.6, or 0.493 for the fire alarm, which has a lower threshold so it is not missed.
 
 ### Endpoints
 
@@ -151,10 +150,10 @@ uvicorn app:app --host 0.0.0.0 --port 8080
 
 ```bash
 cd api
-gcloud run deploy nabeeh-api-v3-watch-seq --source . --region us-central1 --memory 2Gi --cpu 2 --timeout 300 --allow-unauthenticated
+gcloud run deploy nabeeh-api-v3-watch --source . --region us-central1 --memory 2Gi --cpu 2 --timeout 300 --allow-unauthenticated --set-env-vars USE_TEMPORAL_MODEL=0
 ```
 
-After deploying, set `_baseUrl` in `lib/services/event_classifier_service.dart` to the new service URL. More deployment options, such as environment variables that switch the sequence model or the quiet-chunk check off, are in `api/DEPLOY_v3.md`.
+After deploying, set `_baseUrl` in `lib/services/event_classifier_service.dart` to the new service URL. The API also contains an optional knock-vs-background sequence model (`knock_vs_na_temporal.keras`), which is on by default in the code. The deployed service turns it off with `USE_TEMPORAL_MODEL=0`. More deployment options, such as `MIN_RMS=0` to turn off the quiet-chunk check, are in `api/DEPLOY_v3.md`.
 
 ## Sound Classification Model
 
