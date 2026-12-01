@@ -170,6 +170,8 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
           child: Column(
             children: [
               _buildHeader(context),
+              // بوكس لغة الإشارة ثابت فوق المحتوى
+              _buildSignVideoBox(),
               Expanded(
                 child: DefaultTextStyle.merge(
                   style: const TextStyle(fontFamily: 'IBMPlexSansArabic'),
@@ -187,7 +189,6 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SizedBox(height: 16),
-                        _buildSignVideoBox(),
                         _buildNameInput(),
                         const SizedBox(height: 32),
                         // 👇 تعديل الموقع فوق الأصوات والاهتزاز
@@ -218,7 +219,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
         alignment: Alignment.topCenter,
         child: isActive
             ? Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                 child: SignVideoCard(
                   key: const ValueKey('sign_video_card'),
                   videoAsset: _kSignVideoAsset,

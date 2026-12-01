@@ -302,6 +302,11 @@ class _RemindersScreenState extends State<RemindersScreen> {
               children: [
                 _buildHeader(),
                 const SizedBox(height: 20),
+                // بوكس لغة الإشارة ثابت فوق المحتوى
+                const SignLanguageVideoBox(
+                  videoAsset: 'assets/videos/sign_reminders.mp4',
+                  padding: EdgeInsets.symmetric(horizontal: 24),
+                ),
                 Expanded(
                   child: currentUser == null || _remindersStream == null
                       ? const Center(
@@ -341,10 +346,6 @@ class _RemindersScreenState extends State<RemindersScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // بوكس لغة الإشارة (نفس شكل صفحة التواصل)
-                                  const SignLanguageVideoBox(
-                                    videoAsset: 'assets/videos/sign_reminders.mp4',
-                                  ),
                                   _buildRemindersCountBadge(allReminders.length),
                                   const SizedBox(height: 12),
                                   _buildSearchField(),
@@ -502,10 +503,6 @@ class _RemindersScreenState extends State<RemindersScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(height: 20),
-          const SignLanguageVideoBox(
-            videoAsset: 'assets/videos/sign_reminders.mp4',
-          ),
           const SizedBox(height: 20),
           Icon(LucideIcons.bellOff, size: 80, color: NabeehColors.slate300),
           const SizedBox(height: 20),

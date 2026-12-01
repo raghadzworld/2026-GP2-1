@@ -199,6 +199,8 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        // الكتابة فقط داخل نافذة العنوان — ما نحتاج الصفحة تنضغط خلفها
+        resizeToAvoidBottomInset: false,
         body: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
@@ -214,18 +216,19 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
               children: [
                 _buildHeader(),
                 const SizedBox(height: 40),
+                // بوكس لغة الإشارة ثابت فوق المحتوى
+                SignLanguageVideoBox(
+                  videoAsset: widget.reminderId == null
+                      ? 'assets/videos/sign_add_reminder.mp4'
+                      : 'assets/videos/sign_edit_reminder.mp4',
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                ),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // بوكس لغة الإشارة (نفس شكل صفحة التواصل)
-                        SignLanguageVideoBox(
-                          videoAsset: widget.reminderId == null
-                              ? 'assets/videos/sign_add_reminder.mp4'
-                              : 'assets/videos/sign_edit_reminder.mp4',
-                        ),
                         _buildCustomTimePicker(),
                         const SizedBox(height: 32),
                         _buildSettingCard(

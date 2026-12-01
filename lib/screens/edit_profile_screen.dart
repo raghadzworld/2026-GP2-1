@@ -323,16 +323,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 _buildHeader(context),
                 const SizedBox(height: 30),
 
+                // بوكس لغة الإشارة ثابت فوق المحتوى
+                const SignLanguageVideoBox(
+                  videoAsset: 'assets/videos/sign_edit_profile.mp4',
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, 0),
+                ),
+
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // بوكس لغة الإشارة (نفس شكل صفحة التواصل)
-                        const SignLanguageVideoBox(
-                          videoAsset: 'assets/videos/sign_edit_profile.mp4',
-                        ),
                         const SizedBox(height: 20),
 
                         _buildTextField(

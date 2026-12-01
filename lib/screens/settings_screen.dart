@@ -135,16 +135,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 _buildHeader(context),
 
+                // بوكس لغة الإشارة ثابت فوق المحتوى
+                const SignLanguageVideoBox(
+                  videoAsset: 'assets/videos/sign_change_password.mp4',
+                  padding: EdgeInsets.fromLTRB(24, 30, 24, 0),
+                ),
+
                 Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // بوكس لغة الإشارة (نفس شكل صفحة التواصل)
-                      const SignLanguageVideoBox(
-                        videoAsset: 'assets/videos/sign_change_password.mp4',
-                      ),
                       Focus(
                         onFocusChange: (hasFocus) {
                           if (!hasFocus) _validateCurrentPassword(currentPasswordCtrl.text);

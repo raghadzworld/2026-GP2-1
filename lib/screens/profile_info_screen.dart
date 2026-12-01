@@ -481,22 +481,28 @@ class ProfileInfoScreen extends StatelessWidget {
                   ),
                 );
 
-                // لما بوكس لغة الإشارة مفتوح الصفحة كلها تتمرر (نفس صفحة التواصل)
+                // لما بوكس لغة الإشارة مفتوح يبقى ثابت فوق والباقي يتمرر
                 if (isSignActive) {
-                  return SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        _buildHeader(context),
-                        const SignLanguageVideoBox(
-                          videoAsset: 'assets/videos/sign_settings.mp4',
-                          padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  return Column(
+                    children: [
+                      _buildHeader(context),
+                      const SignLanguageVideoBox(
+                        videoAsset: 'assets/videos/sign_settings.mp4',
+                        padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            children: [
+                              ...tiles,
+                              const SizedBox(height: 30),
+                              logoutButton,
+                              const SizedBox(height: 40),
+                            ],
+                          ),
                         ),
-                        ...tiles,
-                        const SizedBox(height: 30),
-                        logoutButton,
-                        const SizedBox(height: 40),
-                      ],
-                    ),
+                      ),
+                    ],
                   );
                 }
 

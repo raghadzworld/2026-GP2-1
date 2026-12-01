@@ -792,16 +792,17 @@ class _ContactsScreenState extends State<ContactsScreen> {
             child: Column(
               children: [
                 _buildHeader(),
+                // بوكس لغة الإشارة ثابت فوق المحتوى
+                const SignLanguageVideoBox(
+                  videoAsset: 'assets/videos/sign_contacts.mp4',
+                  padding: EdgeInsets.fromLTRB(24, 4, 24, 12),
+                ),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // بوكس لغة الإشارة (نفس شكل باقي الصفحات)
-                        const SignLanguageVideoBox(
-                          videoAsset: 'assets/videos/sign_contacts.mp4',
-                        ),
                         _buildContactsCountBadge(),
                         const SizedBox(height: 12),
                         _buildSearchField(),

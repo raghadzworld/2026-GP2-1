@@ -735,12 +735,35 @@ class _SttTtsScreenState extends State<SttTtsScreen>
     return ValueListenableBuilder<bool>(
       valueListenable: signLanguageModeNotifier,
       builder: (context, isSignActive, _) {
-        // الصفحة كلها تتمرر بالوضع الأفقي، أو لما بوكس لغة الإشارة مفتوح
-        final useScrollLayout =
-            MediaQuery.orientationOf(context) == Orientation.landscape ||
-            isSignActive;
+        final isLandscape =
+            MediaQuery.orientationOf(context) == Orientation.landscape;
 
-        if (useScrollLayout) {
+        // بوكس لغة الإشارة ثابت فوق والباقي يتمرر
+        if (isSignActive && !isLandscape) {
+          return Column(
+            children: [
+              _buildHeader(context),
+              _buildSignVideoBox(isSignActive),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: _buildModeSwitcher(),
+                      ),
+                      const SizedBox(height: 20),
+                      SizedBox(height: _kModeContentHeight, child: content),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        // الصفحة كلها تتمرر بالوضع الأفقي
+        if (isLandscape || isSignActive) {
           return SingleChildScrollView(
             child: Column(
               children: [

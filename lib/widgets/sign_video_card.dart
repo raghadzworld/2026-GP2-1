@@ -8,6 +8,29 @@ import '../services/sign_videos.dart';
 /// ارتفاع بوكس لغة الإشارة — غيّره من هنا وينطبق على كل الصفحات
 const double kSignVideoCardHeight = 300;
 
+const double kSignVideoCompactHeight = 140;
+
+/// يراقب الكيبورد على مستوى التطبيق — لأن الـ Scaffold يخفي ارتفاع الكيبورد
+/// عن محتوى الصفحة لما resizeToAvoidBottomInset مفعّل.
+class _KeyboardWatcher with WidgetsBindingObserver {
+  _KeyboardWatcher._() {
+    WidgetsBinding.instance.addObserver(this);
+    _update();
+  }
+
+  static final _KeyboardWatcher instance = _KeyboardWatcher._();
+
+  final ValueNotifier<bool> isOpen = ValueNotifier<bool>(false);
+
+  void _update() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    isOpen.value = views.isNotEmpty && views.first.viewInsets.bottom > 0;
+  }
+
+  @override
+  void didChangeMetrics() => _update();
+}
+
 const Color _navy = Color(0xFF181059);
 const Color _cardBorder = Color(0xFFA4ACB0);
 
@@ -177,17 +200,33 @@ class _SignVideoViewState extends State<SignVideoView> {
 class SignVideoCard extends StatelessWidget {
   final String videoAsset;
   final VoidCallback onClose;
-  final double height;
+
+  /// لو ما انحدد: يصغر تلقائيًا لما ينفتح الكيبورد أو بالوضع الأفقي
+  final double? height;
 
   const SignVideoCard({
     super.key,
     required this.videoAsset,
     required this.onClose,
-    this.height = kSignVideoCardHeight,
+    this.height,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (height != null) return _buildCard(height!);
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    return ValueListenableBuilder<bool>(
+      valueListenable: _KeyboardWatcher.instance.isOpen,
+      builder: (context, keyboardOpen, _) => _buildCard(
+        keyboardOpen || isLandscape
+            ? kSignVideoCompactHeight
+            : kSignVideoCardHeight,
+      ),
+    );
+  }
+
+  Widget _buildCard(double height) {
     return Container(
       width: double.infinity,
       height: height,

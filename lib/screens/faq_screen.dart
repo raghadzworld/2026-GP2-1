@@ -99,16 +99,17 @@ class _FaqScreenState extends State<FaqScreen> {
             child: Column(
               children: [
                 _buildHeader(context),
+                // بوكس لغة الإشارة ثابت فوق المحتوى
+                const SignLanguageVideoBox(
+                  videoAsset: 'assets/videos/sign_faq.mp4',
+                  padding: EdgeInsets.fromLTRB(24, 10, 24, 6),
+                ),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(24, 10, 24, 40),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // بوكس لغة الإشارة (نفس شكل صفحة التواصل)
-                        const SignLanguageVideoBox(
-                          videoAsset: 'assets/videos/sign_faq.mp4',
-                        ),
                         for (var i = 0; i < _kFaqItems.length; i++) ...[
                           _FaqCard(
                             item: _kFaqItems[i],

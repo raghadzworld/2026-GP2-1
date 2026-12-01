@@ -236,6 +236,11 @@ class _EmergencyScreenState extends State<EmergencyScreen>
           child: Column(
             children: [
               _buildHeader(),
+              // بوكس لغة الإشارة ثابت فوق المحتوى
+              const SignLanguageVideoBox(
+                videoAsset: 'assets/videos/sign_emergency.mp4',
+                padding: EdgeInsets.fromLTRB(24, 20, 24, 0),
+              ),
               // تتمرّر بدل ما تفيض على الجوالات الصغيرة
               Expanded(
                 child: SingleChildScrollView(
@@ -246,10 +251,6 @@ class _EmergencyScreenState extends State<EmergencyScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // بوكس لغة الإشارة (نفس شكل باقي الصفحات)
-                      const SignLanguageVideoBox(
-                        videoAsset: 'assets/videos/sign_emergency.mp4',
-                      ),
                       _buildContactsButton(),
                       const SizedBox(height: 40),
                       const Align(

@@ -192,15 +192,15 @@ class _ListeningScreenState extends State<ListeningScreen>
             child: Column(
               children: [
                 _buildHeader(),
+                // بوكس لغة الإشارة ثابت فوق المحتوى
+                const SignLanguageVideoBox(
+                  videoAsset: 'assets/videos/sign_listening.mp4',
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
+                ),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(
                       children: [
-                        // بوكس لغة الإشارة (نفس شكل صفحة التواصل)
-                        const SignLanguageVideoBox(
-                          videoAsset: 'assets/videos/sign_listening.mp4',
-                          padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
-                        ),
                         if (_isConnecting) _buildWatchIpRow(),
                         const SizedBox(height: 40),
                         _buildMicAndWaves(),

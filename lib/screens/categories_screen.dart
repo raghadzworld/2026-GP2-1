@@ -365,7 +365,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   // ─── بوكس فيديو لغة الإشارة (يظهر فقط لما الوضع مفعّل) ─────────────────────
   Widget _buildSignVideoBox() {
     // لما ينفتح الكيبورد يصغر البوكس (مثل صفحة تسجيل الدخول)
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return ValueListenableBuilder<bool>(
       valueListenable: signLanguageModeNotifier,
       builder: (context, isActive, _) => AnimatedSize(
@@ -378,7 +377,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 child: SignVideoCard(
                   key: const ValueKey('sign_video_card'),
                   videoAsset: _kSignVideoAsset,
-                  height: keyboardOpen ? 140 : kSignVideoCardHeight,
                   onClose: () => signLanguageModeNotifier.value = false,
                 ),
               )
