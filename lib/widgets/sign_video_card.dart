@@ -82,17 +82,14 @@ class _SignVideoViewState extends State<SignVideoView> {
   }
 
   Future<void> _init() async {
-    debugPrint('SignVideo: start ${widget.videoAsset}');
     try {
       final c = await signVideoController(widget.videoAsset);
-      debugPrint('SignVideo: loading ${widget.videoAsset} -> ${c.dataSource}');
       if (!mounted) {
         c.dispose();
         return;
       }
       _video = c;
       await c.initialize().timeout(const Duration(seconds: 30));
-      debugPrint('SignVideo: ready ${widget.videoAsset}');
       await c.setLooping(true);
       await c.setVolume(0);
       if (_visible) await c.play();
