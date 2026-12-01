@@ -150,7 +150,11 @@ class _MainScreenState extends State<MainScreen> {
         backgroundColor: Colors.white,
         body: IndexedStack(
           index: _currentIndex,
-          children: List.generate(4, (i) => _buildPage(i)),
+          children: List.generate(
+            4,
+            // الصفحات المخفية ما تشغّل مقاطع لغة الإشارة ولا الحركات
+            (i) => TickerMode(enabled: i == _currentIndex, child: _buildPage(i)),
+          ),
         ),
         bottomNavigationBar: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
