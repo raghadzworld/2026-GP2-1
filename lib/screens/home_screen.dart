@@ -7,7 +7,6 @@ import '../widgets/sign_video_card.dart';
 import 'listening_screen.dart';
 import 'reminders_screen.dart';
 import 'stt_tts_screen.dart';
-import 'sign_language_player_screen.dart';
 import '../services/sign_language_mode.dart';
 import '../services/watch_link.dart';
 
@@ -43,11 +42,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _userName = '';
   bool _isWatchConnected = WatchLink.instance.connected.value;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _userNameSubscription;
 
   @override
   void initState() {
     super.initState();
-    _fetchUserName();
+    _watchUserName();
     // الحالة تجي حيّة من الاتصال الدائم بالساعة (هو اللي يستطلعها دوريًا
     // على نفس الاتصال) — ما نحتاج مؤقت ولا اتصال جديد من هذي الشاشة.
     WatchLink.instance.connected.addListener(_onWatchConnectionChanged);
@@ -61,50 +62,53 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     WatchLink.instance.connected.removeListener(_onWatchConnectionChanged);
+    unawaited(_userNameSubscription?.cancel());
     super.dispose();
   }
 
-  Future<void> _fetchUserName() async {
+  void _watchUserName() {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    try {
-      // محاولة أولى: جلب بالـ UID مباشرة
-      final doc = await FirebaseFirestore.instance
-          .collection('User')
-          .doc(user.uid)
-          .get();
-      if (doc.exists && mounted) {
-        setState(() => _userName = doc.data()?['FullName'] ?? '');
-        return;
-      }
+    _userNameSubscription = FirebaseFirestore.instance
+        .collection('User')
+        .doc(user.uid)
+        .snapshots()
+        .listen(
+          (doc) {
+            if (doc.exists) {
+              final name = doc.data()?['FullName'];
+              if (mounted) {
+                setState(() => _userName = name is String ? name : '');
+              }
+              return;
+            }
 
-      // محاولة ثانية: البحث بالإيميل
-      final query = await FirebaseFirestore.instance
-          .collection('User')
-          .where('Email', isEqualTo: user.email)
-          .limit(1)
-          .get();
-      if (query.docs.isNotEmpty && mounted) {
-        setState(() => _userName = query.docs.first.data()['FullName'] ?? '');
-      }
-    } catch (_) {
-      // الاسم يبقى فارغاً إذا فشل الجلب
-    }
+            _fetchUserNameByEmail(user.email);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            debugPrint('Failed to watch user name: $error');
+          },
+        );
   }
 
-  void _handleTap(String videoAsset, VoidCallback action) {
-    if (signLanguageModeNotifier.value) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => SignLanguagePlayerScreen(
-          videoAsset: videoAsset,
-          onFinished: action,
-        ),
-      );
-    } else {
-      action();
+  Future<void> _fetchUserNameByEmail(String? email) async {
+    if (email == null) return;
+
+    try {
+      final query = await FirebaseFirestore.instance
+          .collection('User')
+          .where('Email', isEqualTo: email)
+          .limit(1)
+          .get();
+      if (mounted) {
+        final name = query.docs.isNotEmpty
+            ? query.docs.first.data()['FullName']
+            : null;
+        setState(() => _userName = name is String ? name : '');
+      }
+    } catch (error) {
+      debugPrint('Failed to fetch user name by email: $error');
     }
   }
 
@@ -125,41 +129,47 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _buildHeader(),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 12),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: signLanguageModeNotifier,
+                builder: (context, isActive, _) {
+                  if (isActive) {
+                    return Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                          child: _SignWatchCard(
+                            key: const ValueKey('sign_watch_card'),
+                            isConnected: _isWatchConnected,
+                            videoAsset: 'assets/videos/welcomeVideo.mp4',
+                            onClose: () =>
+                                signLanguageModeNotifier.value = false,
+                            onMoreInfo: () => widget.onMoreInfoPressed?.call(),
+                          ),
+                        ),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                            child: _buildFeaturesSection(),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
 
-                    // بوكس الساعة: عادي ⇄ وضع لغة الإشارة (فيديو + سوايب)
-                    ValueListenableBuilder<bool>(
-                      valueListenable: signLanguageModeNotifier,
-                      builder: (context, isActive, _) => AnimatedSize(
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeInOut,
-                        alignment: Alignment.topCenter,
-                        child: isActive
-                            ? _SignWatchCard(
-                                key: const ValueKey('sign_watch_card'),
-                                isConnected: _isWatchConnected,
-                                videoAsset: 'assets/videos/sign_watch_info.mp4',
-                                onClose: () =>
-                                    signLanguageModeNotifier.value = false,
-                                // الفيديو معروض داخل البوكس أصلًا،
-                                // فنروح للصفحة مباشرة بدون ديالوق
-                                onMoreInfo: () =>
-                                    widget.onMoreInfoPressed?.call(),
-                              )
-                            : _buildWatchCard(),
-                      ),
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 12),
+                        _buildWatchCard(),
+                        const SizedBox(height: 14),
+                        _buildFeaturesSection(),
+                        const SizedBox(height: 12),
+                      ],
                     ),
-
-                    const SizedBox(height: 14),
-                    _buildFeaturesSection(),
-                    const SizedBox(height: 12),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
           ],
@@ -310,10 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 14),
           GestureDetector(
-            onTap: () => _handleTap(
-              'assets/videos/sign_watch_info.mp4',
-              () => widget.onMoreInfoPressed?.call(),
-            ),
+            onTap: () => widget.onMoreInfoPressed?.call(),
             child: Container(
               height: 48,
               decoration: BoxDecoration(
@@ -371,42 +378,30 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildGridCard(
               title: 'المجموعات\nالصوتية',
               icon: 'assets/images/icon_Ycato.png',
-              onTap: () => _handleTap(
-                'assets/videos/sign_categories.mp4',
-                () => Navigator.pushNamed(context, '/categories'),
-              ),
+              onTap: () => Navigator.pushNamed(context, '/categories'),
             ),
             _buildGridCard(
               title: 'الاستشعار\nالصوتي',
               icon: 'assets/images/icon_YReco.png',
-              onTap: () => _handleTap(
-                'assets/videos/sign_listening.mp4',
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ListeningScreen()),
-                ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ListeningScreen()),
               ),
             ),
             _buildGridCard(
               title: 'التواصل',
               icon: 'assets/images/icon_YCom.png',
-              onTap: () => _handleTap(
-                'assets/videos/sign_communication.mp4',
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SttTtsScreen()),
-                ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SttTtsScreen()),
               ),
             ),
             _buildGridCard(
               title: 'المنبهات',
               icon: 'assets/images/icon_YRima.png',
-              onTap: () => _handleTap(
-                'assets/videos/sign_reminders.mp4',
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const RemindersScreen()),
-                ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RemindersScreen()),
               ),
             ),
           ],
@@ -517,8 +512,10 @@ class _SignWatchCardState extends State<_SignWatchCard> {
           child: IgnorePointer(
             child: Center(
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.45),
                   borderRadius: BorderRadius.circular(20),
@@ -642,19 +639,19 @@ class _SignWatchCardState extends State<_SignWatchCard> {
 
   Widget _buildDots() {
     Widget dot(bool active) => AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          width: active ? 18 : 7,
-          height: 7,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            color: active
-                ? (_page == 0 ? Colors.white : NabeehColors.darkBlue)
-                : (_page == 0
-                    ? Colors.white.withValues(alpha: 0.45)
-                    : NabeehColors.gray),
-          ),
-        );
+      duration: const Duration(milliseconds: 250),
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      width: active ? 18 : 7,
+      height: 7,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        color: active
+            ? (_page == 0 ? Colors.white : NabeehColors.darkBlue)
+            : (_page == 0
+                  ? Colors.white.withValues(alpha: 0.45)
+                  : NabeehColors.gray),
+      ),
+    );
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -685,10 +682,7 @@ class _SignWatchCardState extends State<_SignWatchCard> {
             PageView(
               controller: _pageController,
               onPageChanged: (i) => setState(() => _page = i),
-              children: [
-                _buildVideoPage(),
-                _buildStatusPage(),
-              ],
+              children: [_buildVideoPage(), _buildStatusPage()],
             ),
 
             // مؤشر الصفحات

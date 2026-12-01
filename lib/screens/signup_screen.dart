@@ -45,6 +45,10 @@ class _SignupScreenState extends State<SignupScreen>
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
   final _confirmPasswordFocus = FocusNode();
+  final _nameFieldKey = GlobalKey();
+  final _emailFieldKey = GlobalKey();
+  final _passwordFieldKey = GlobalKey();
+  final _confirmPasswordFieldKey = GlobalKey();
 
   bool _isLoading = false;
   String _confirmPasswordStatus = '';
@@ -209,8 +213,54 @@ class _SignupScreenState extends State<SignupScreen>
     });
   }
 
+  void _scrollToField(GlobalKey fieldKey) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final fieldContext = fieldKey.currentContext;
+      if (!mounted || fieldContext == null) return;
+      Scrollable.ensureVisible(
+        fieldContext,
+        alignment: 0.1,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  void _showGoogleSignupError() {
+    if (!mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(
+            'تعذّر إنشاء الحساب عبر Google، تحقق من اتصالك بالإنترنت وحاول مرة أخرى',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'IBMPlexSansArabic',
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+          backgroundColor: const Color(0xFFB83F35),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+  }
+
   Future<void> _continueWithGoogle() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _formError = '';
+    });
     try {
       final googleSignIn = GoogleSignIn.instance;
       await googleSignIn.initialize();
@@ -224,8 +274,9 @@ class _SignupScreenState extends State<SignupScreen>
 
       // بدون إنترنت Firebase يعيد المحاولة بلا نهاية، فنحدّ الانتظار بـ 30 ثانية
       final (user, doc) = await () async {
-        final userCredential = await FirebaseAuth.instance
-            .signInWithCredential(credential);
+        final userCredential = await FirebaseAuth.instance.signInWithCredential(
+          credential,
+        );
         final user = userCredential.user;
         if (user == null) return (null, null);
 
@@ -244,7 +295,7 @@ class _SignupScreenState extends State<SignupScreen>
       }().timeout(const Duration(seconds: 30));
 
       if (user == null || doc == null) {
-        if (mounted) setState(() => _isLoading = false);
+        _showGoogleSignupError();
         return;
       }
 
@@ -259,25 +310,22 @@ class _SignupScreenState extends State<SignupScreen>
         );
       }
     } on TimeoutException {
+      debugPrint('Google sign-up timed out after 30 seconds');
       await FirebaseAuth.instance.signOut();
-      if (mounted) {
-        setState(
-          () => _formError =
-              'تعذّر إنشاء الحساب عبر Google، تأكد من اتصالك بالإنترنت وحاول مرة أخرى',
-        );
-      }
+      _showGoogleSignupError();
     } on GoogleSignInException catch (e) {
-      if (mounted && e.code != GoogleSignInExceptionCode.canceled) {
-        setState(() => _formError = 'تعذّر إنشاء الحساب عبر Google، حاول مرة أخرى');
-      }
-    } catch (e) {
-      if (mounted) setState(() => _formError = 'تعذّر إنشاء الحساب عبر Google، حاول مرة أخرى');
+      debugPrint('Google sign-up failed: ${e.code}');
+      _showGoogleSignupError();
+    } catch (error) {
+      debugPrint('Google sign-up failed: $error');
+      _showGoogleSignupError();
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
   Future<void> _signUp() async {
+    FocusScope.of(context).unfocus();
     _validateName(_nameController.text);
     _validateEmail(_emailController.text);
     _validatePassword(_passwordController.text);
@@ -285,16 +333,25 @@ class _SignupScreenState extends State<SignupScreen>
     if (_nameError.isNotEmpty ||
         _emailError.isNotEmpty ||
         _passwordError.isNotEmpty) {
+      _scrollToField(
+        _nameError.isNotEmpty
+            ? _nameFieldKey
+            : _emailError.isNotEmpty
+            ? _emailFieldKey
+            : _passwordFieldKey,
+      );
       return;
     }
 
     if (_confirmPasswordController.text.isEmpty) {
       setState(() => _confirmPasswordStatus = 'empty');
+      _scrollToField(_confirmPasswordFieldKey);
       return;
     }
 
     if (_passwordController.text != _confirmPasswordController.text) {
       setState(() => _confirmPasswordStatus = 'nomatch');
+      _scrollToField(_confirmPasswordFieldKey);
       return;
     }
 
@@ -343,15 +400,20 @@ class _SignupScreenState extends State<SignupScreen>
     } on FirebaseAuthException catch (e) {
       if (e.code == 'email-already-in-use') {
         setState(() => _emailError = 'البريد الإلكتروني مستخدم مسبقاً');
+        _scrollToField(_emailFieldKey);
       } else if (e.code == 'invalid-email') {
         setState(() => _emailError = 'البريد الإلكتروني غير صحيح');
+        _scrollToField(_emailFieldKey);
       } else if (e.code == 'weak-password') {
         setState(() => _passwordError = 'كلمة المرور ضعيفة جداً');
+        _scrollToField(_passwordFieldKey);
       } else {
-        if (mounted) setState(() => _formError = 'تعذّر إنشاء الحساب، حاول مرة أخرى');
+        if (mounted)
+          setState(() => _formError = 'تعذّر إنشاء الحساب، حاول مرة أخرى');
       }
     } catch (_) {
-      if (mounted) setState(() => _formError = 'تعذّر إنشاء الحساب، حاول مرة أخرى');
+      if (mounted)
+        setState(() => _formError = 'تعذّر إنشاء الحساب، حاول مرة أخرى');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -360,6 +422,8 @@ class _SignupScreenState extends State<SignupScreen>
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final videoHeight = keyboardInset > 0 ? 140.0 : kSignVideoCardHeight;
     final password = _passwordController.text;
 
     return Scaffold(
@@ -528,455 +592,538 @@ class _SignupScreenState extends State<SignupScreen>
                         top: 80,
                         left: 0,
                         right: 0,
-                        bottom: 130,
-                        child: Directionality(
-                          textDirection: TextDirection.rtl,
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                        bottom: keyboardInset > 0 ? keyboardInset + 16 : 130,
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: signLanguageModeNotifier,
+                          builder: (context, isActive, _) => Directionality(
+                            textDirection: TextDirection.rtl,
+                            child: Stack(
                               children: [
-                                // بوكس فيديو لغة الإشارة (يظهر فقط عند تفعيل الوضع)
-                                ValueListenableBuilder<bool>(
-                                  valueListenable: signLanguageModeNotifier,
-                                  builder: (context, isActive, _) =>
-                                      AnimatedSize(
-                                    duration: const Duration(milliseconds: 350),
-                                    curve: Curves.easeInOut,
-                                    alignment: Alignment.topCenter,
-                                    child: isActive
-                                        ? Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 16,
-                                            ),
-                                            child: SignVideoCard(
-                                              key: const ValueKey(
-                                                'sign_signup_card',
-                                              ),
-                                              videoAsset:
-                                                  'assets/videos/sign_signup.mp4',
-                                              onClose: () =>
-                                                  signLanguageModeNotifier
-                                                      .value = false,
-                                            ),
-                                          )
-                                        : const SizedBox(
-                                            width: double.infinity,
-                                          ),
-                                  ),
-                                ),
-
-                                const Text(
-                                  'إنشـاء حسـاب',
-                                  style: TextStyle(
-                                    fontFamily: 'IBMPlexSansArabic',
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF181059),
-                                  ),
-                                ),
-                                const SizedBox(height: 18),
-
-                                _buildInputField(
-                                  hint: 'الاسم الكامل',
-                                  icon: Icons.person_outline_rounded,
-                                  controller: _nameController,
-                                  focusNode: _nameFocus,
-                                  onChanged: _validateName,
-                                  hasError: _nameError.isNotEmpty,
-                                ),
-                                _buildErrorText(_nameError),
-                                const SizedBox(height: 11),
-
-                                _buildInputField(
-                                  hint: 'البريد الإلكتروني',
-                                  icon: Icons.email_outlined,
-                                  keyboardType: TextInputType.emailAddress,
-                                  controller: _emailController,
-                                  focusNode: _emailFocus,
-                                  onChanged: _validateEmail,
-                                  hasError: _emailError.isNotEmpty,
-                                ),
-                                _buildErrorText(_emailError),
-                                const SizedBox(height: 11),
-
-                                // حقل كلمة المرور
-                                Focus(
-                                  onFocusChange: (hasFocus) {
-                                    setState(
-                                      () => _passwordFieldFocused = hasFocus,
-                                    );
-                                    if (!hasFocus) {
-                                      _validatePassword(
-                                        _passwordController.text,
-                                      );
-                                    }
-                                  },
-                                  child: _buildInputField(
-                                    hint: 'كلمة المرور',
-                                    icon: Icons.lock_outline_rounded,
-                                    obscure: _obscurePassword,
-                                    controller: _passwordController,
-                                    focusNode: _passwordFocus,
-                                    onToggleObscure: () => setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
-                                    ),
-                                    onChanged: (val) {
-                                      _checkPasswordStrength(val);
-                                      _validatePassword(val);
-                                    },
-                                    hasError: _passwordError.isNotEmpty,
-                                  ),
-                                ),
-                                _buildErrorText(_passwordError),
-
-                                if (_passwordFieldFocused ||
-                                    _passwordController.text.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 10,
-                                      right: 4,
+                                Positioned(
+                                  top: isActive ? videoHeight + 32 : 0,
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: SingleChildScrollView(
+                                    padding: EdgeInsets.fromLTRB(
+                                      24,
+                                      isActive ? 0 : 16,
+                                      24,
+                                      20,
                                     ),
                                     child: Column(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                          CrossAxisAlignment.stretch,
                                       children: [
-                                        Row(
-                                          children: [
-                                            const Text(
-                                              'قوة كلمة المرور: ',
-                                              style: TextStyle(
-                                                fontFamily: 'IBMPlexSansArabic',
-                                                fontSize: 12,
-                                                color: Color(0xFF6B7280),
+                                        const Text(
+                                          'إنشـاء حسـاب',
+                                          style: TextStyle(
+                                            fontFamily: 'IBMPlexSansArabic',
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF181059),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 18),
+
+                                        _buildInputField(
+                                          hint: 'الاسم الكامل',
+                                          icon: Icons.person_outline_rounded,
+                                          key: _nameFieldKey,
+                                          controller: _nameController,
+                                          focusNode: _nameFocus,
+                                          onChanged: _validateName,
+                                          hasError: _nameError.isNotEmpty,
+                                        ),
+                                        _buildErrorText(_nameError),
+                                        const SizedBox(height: 11),
+
+                                        _buildInputField(
+                                          hint: 'البريد الإلكتروني',
+                                          icon: Icons.email_outlined,
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                          key: _emailFieldKey,
+                                          controller: _emailController,
+                                          focusNode: _emailFocus,
+                                          onChanged: _validateEmail,
+                                          hasError: _emailError.isNotEmpty,
+                                        ),
+                                        _buildErrorText(_emailError),
+                                        const SizedBox(height: 11),
+
+                                        // حقل كلمة المرور
+                                        Focus(
+                                          onFocusChange: (hasFocus) {
+                                            setState(
+                                              () => _passwordFieldFocused =
+                                                  hasFocus,
+                                            );
+                                            if (!hasFocus) {
+                                              _validatePassword(
+                                                _passwordController.text,
+                                              );
+                                            }
+                                          },
+                                          child: _buildInputField(
+                                            hint: 'كلمة المرور',
+                                            icon: Icons.lock_outline_rounded,
+                                            key: _passwordFieldKey,
+                                            obscure: _obscurePassword,
+                                            controller: _passwordController,
+                                            focusNode: _passwordFocus,
+                                            onToggleObscure: () => setState(
+                                              () => _obscurePassword =
+                                                  !_obscurePassword,
+                                            ),
+                                            onChanged: (val) {
+                                              _checkPasswordStrength(val);
+                                              _validatePassword(val);
+                                            },
+                                            hasError: _passwordError.isNotEmpty,
+                                          ),
+                                        ),
+                                        _buildErrorText(_passwordError),
+
+                                        if (_passwordFieldFocused ||
+                                            _passwordController.text.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 10,
+                                              right: 4,
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    const Text(
+                                                      'قوة كلمة المرور: ',
+                                                      style: TextStyle(
+                                                        fontFamily:
+                                                            'IBMPlexSansArabic',
+                                                        fontSize: 12,
+                                                        color: Color(
+                                                          0xFF6B7280,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    if (_passwordStrength
+                                                        .isNotEmpty)
+                                                      Text(
+                                                        _passwordStrength,
+                                                        style: TextStyle(
+                                                          fontFamily:
+                                                              'IBMPlexSansArabic',
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color:
+                                                              _passwordStrengthColor,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Row(
+                                                  children: [
+                                                    _buildStrengthBar(
+                                                      _passwordStrength ==
+                                                              'ضعيفة' ||
+                                                          _passwordStrength ==
+                                                              'متوسطة' ||
+                                                          _passwordStrength ==
+                                                              'قوية',
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    _buildStrengthBar(
+                                                      _passwordStrength ==
+                                                              'متوسطة' ||
+                                                          _passwordStrength ==
+                                                              'قوية',
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    _buildStrengthBar(
+                                                      _passwordStrength ==
+                                                          'قوية',
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 10),
+                                                _buildRequirement(
+                                                  '8 خانات على الأقل',
+                                                  password.length >= 8,
+                                                ),
+                                                _buildRequirement(
+                                                  'حرف كبير (A-Z)',
+                                                  password.contains(
+                                                    RegExp(r'[A-Z]'),
+                                                  ),
+                                                ),
+                                                _buildRequirement(
+                                                  'حرف صغير (a-z)',
+                                                  password.contains(
+                                                    RegExp(r'[a-z]'),
+                                                  ),
+                                                ),
+                                                _buildRequirement(
+                                                  'رقم (0-9)',
+                                                  password.contains(
+                                                    RegExp(r'[0-9]'),
+                                                  ),
+                                                ),
+                                                _buildRequirement(
+                                                  'رمز (!@#\$&*~%^)',
+                                                  password.contains(
+                                                    RegExp(r'[!@#\$&*~%^]'),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+
+                                        const SizedBox(height: 11),
+
+                                        // ✅ حقل تأكيد كلمة المرور
+                                        _buildInputField(
+                                          hint: 'تأكيد كلمة المرور',
+                                          icon: Icons.lock_outline_rounded,
+                                          key: _confirmPasswordFieldKey,
+                                          obscure: _obscureConfirmPassword,
+                                          controller:
+                                              _confirmPasswordController,
+                                          focusNode: _confirmPasswordFocus,
+                                          hasError:
+                                              _confirmPasswordStatus ==
+                                                  'empty' ||
+                                              _confirmPasswordStatus ==
+                                                  'nomatch',
+                                          onToggleObscure: () => setState(
+                                            () => _obscureConfirmPassword =
+                                                !_obscureConfirmPassword,
+                                          ),
+                                          onChanged: (val) {
+                                            setState(() {
+                                              if (val.isEmpty) {
+                                                _confirmPasswordStatus =
+                                                    'empty';
+                                              } else if (val ==
+                                                  _passwordController.text) {
+                                                _confirmPasswordStatus =
+                                                    'match';
+                                              } else {
+                                                _confirmPasswordStatus =
+                                                    'nomatch';
+                                              }
+                                            });
+                                          },
+                                        ),
+
+                                        if (_confirmPasswordStatus == 'match' &&
+                                            _confirmPasswordFocus.hasFocus)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 6,
+                                              right: 4,
+                                            ),
+                                            child: Row(
+                                              children: const [
+                                                Icon(
+                                                  Icons.check_circle_rounded,
+                                                  size: 16,
+                                                  color: Colors.green,
+                                                ),
+                                                SizedBox(width: 6),
+                                                Text(
+                                                  'كلمة المرور متطابقة',
+                                                  style: TextStyle(
+                                                    fontFamily:
+                                                        'IBMPlexSansArabic',
+                                                    fontSize: 12,
+                                                    color: Colors.green,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        if (_confirmPasswordStatus == 'nomatch')
+                                          _buildErrorText(
+                                            'كلمة المرور غير متطابقة',
+                                          ),
+                                        if (_confirmPasswordStatus == 'empty')
+                                          _buildErrorText(
+                                            'تأكيد كلمة المرور مطلوب',
+                                          ),
+                                        _buildErrorText(_formError),
+
+                                        const SizedBox(height: 20),
+
+                                        Container(
+                                          width: double.infinity,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            gradient: const LinearGradient(
+                                              colors: [
+                                                Color(0xFF181059),
+                                                Color(0xFF1773CF),
+                                              ],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            ),
+                                            border: Border.all(
+                                              color: Colors.white.withValues(
+                                                alpha: 0.25,
+                                              ),
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                          child: TextButton(
+                                            onPressed: _isLoading
+                                                ? null
+                                                : _signUp,
+                                            style: TextButton.styleFrom(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 15,
+                                                  ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
                                               ),
                                             ),
-                                            if (_passwordStrength.isNotEmpty)
-                                              Text(
-                                                _passwordStrength,
+                                            child: _isLoading
+                                                ? const CircularProgressIndicator(
+                                                    color: Colors.white,
+                                                  )
+                                                : const Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Icon(
+                                                        Icons
+                                                            .account_circle_outlined,
+                                                        color: Colors.white,
+                                                        size: 22,
+                                                      ),
+                                                      SizedBox(width: 8),
+                                                      Text(
+                                                        'إنشـــــاء حسـاب',
+                                                        style: TextStyle(
+                                                          fontFamily:
+                                                              'IBMPlexSansArabic',
+                                                          fontSize: 16,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 29),
+
+                                        // ── فاصل "أو" ─────────────────────────
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Divider(
+                                                color: const Color(
+                                                  0xFFD1D5DB,
+                                                ).withValues(alpha: 0.8),
+                                                thickness: 1,
+                                              ),
+                                            ),
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 15,
+                                                  ),
+                                              child: Text(
+                                                'أو',
                                                 style: TextStyle(
                                                   fontFamily:
                                                       'IBMPlexSansArabic',
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: _passwordStrengthColor,
+                                                  fontWeight: FontWeight.w400,
+                                                  color: const Color(
+                                                    0xFF6B7280,
+                                                  ).withValues(alpha: 0.8),
                                                 ),
                                               ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            _buildStrengthBar(
-                                              _passwordStrength == 'ضعيفة' ||
-                                                  _passwordStrength ==
-                                                      'متوسطة' ||
-                                                  _passwordStrength == 'قوية',
                                             ),
-                                            const SizedBox(width: 4),
-                                            _buildStrengthBar(
-                                              _passwordStrength == 'متوسطة' ||
-                                                  _passwordStrength == 'قوية',
-                                            ),
-                                            const SizedBox(width: 4),
-                                            _buildStrengthBar(
-                                              _passwordStrength == 'قوية',
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 10),
-                                        _buildRequirement(
-                                          '8 خانات على الأقل',
-                                          password.length >= 8,
-                                        ),
-                                        _buildRequirement(
-                                          'حرف كبير (A-Z)',
-                                          password.contains(RegExp(r'[A-Z]')),
-                                        ),
-                                        _buildRequirement(
-                                          'حرف صغير (a-z)',
-                                          password.contains(RegExp(r'[a-z]')),
-                                        ),
-                                        _buildRequirement(
-                                          'رقم (0-9)',
-                                          password.contains(RegExp(r'[0-9]')),
-                                        ),
-                                        _buildRequirement(
-                                          'رمز (!@#\$&*~%^)',
-                                          password.contains(
-                                            RegExp(r'[!@#\$&*~%^]'),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-
-                                const SizedBox(height: 11),
-
-                                // ✅ حقل تأكيد كلمة المرور
-                                _buildInputField(
-                                  hint: 'تأكيد كلمة المرور',
-                                  icon: Icons.lock_outline_rounded,
-                                  obscure: _obscureConfirmPassword,
-                                  controller: _confirmPasswordController,
-                                  focusNode: _confirmPasswordFocus,
-                                  hasError:
-                                      _confirmPasswordStatus == 'empty' ||
-                                      _confirmPasswordStatus == 'nomatch',
-                                  onToggleObscure: () => setState(
-                                    () => _obscureConfirmPassword =
-                                        !_obscureConfirmPassword,
-                                  ),
-                                  onChanged: (val) {
-                                    setState(() {
-                                      if (val.isEmpty) {
-                                        _confirmPasswordStatus = 'empty';
-                                      } else if (val ==
-                                          _passwordController.text) {
-                                        _confirmPasswordStatus = 'match';
-                                      } else {
-                                        _confirmPasswordStatus = 'nomatch';
-                                      }
-                                    });
-                                  },
-                                ),
-
-                                if (_confirmPasswordStatus == 'match' &&
-                                    _confirmPasswordFocus.hasFocus)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 6,
-                                      right: 4,
-                                    ),
-                                    child: Row(
-                                      children: const [
-                                        Icon(
-                                          Icons.check_circle_rounded,
-                                          size: 16,
-                                          color: Colors.green,
-                                        ),
-                                        SizedBox(width: 6),
-                                        Text(
-                                          'كلمة المرور متطابقة',
-                                          style: TextStyle(
-                                            fontFamily: 'IBMPlexSansArabic',
-                                            fontSize: 12,
-                                            color: Colors.green,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                if (_confirmPasswordStatus == 'nomatch')
-                                  _buildErrorText('كلمة المرور غير متطابقة'),
-                                if (_confirmPasswordStatus == 'empty')
-                                  _buildErrorText('تأكيد كلمة المرور مطلوب'),
-                                _buildErrorText(_formError),
-
-                                const SizedBox(height: 20),
-
-                                Container(
-                                  width: double.infinity,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(14),
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF181059),
-                                        Color(0xFF1773CF),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.25,
-                                      ),
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  child: TextButton(
-                                    onPressed: _isLoading ? null : _signUp,
-                                    style: TextButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 15,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                    ),
-                                    child: _isLoading
-                                        ? const CircularProgressIndicator(
-                                            color: Colors.white,
-                                          )
-                                        : const Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                Icons.account_circle_outlined,
-                                                color: Colors.white,
-                                                size: 22,
+                                            Expanded(
+                                              child: Divider(
+                                                color: const Color(
+                                                  0xFFD1D5DB,
+                                                ).withValues(alpha: 0.8),
+                                                thickness: 1,
                                               ),
-                                              SizedBox(width: 8),
-                                              Text(
-                                                'إنشـــــاء حسـاب',
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 29),
+
+                                        // ── زر الاستمرار مع Google ────────────
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: OutlinedButton(
+                                            onPressed: _isLoading
+                                                ? null
+                                                : _continueWithGoogle,
+                                            style: OutlinedButton.styleFrom(
+                                              backgroundColor: Colors.white,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 15,
+                                                  ),
+                                              side: const BorderSide(
+                                                color: Color(0xFFD1D5DB),
+                                                width: 1.5,
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                if (_isLoading)
+                                                  const SizedBox(
+                                                    width: 20,
+                                                    height: 20,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color: Color(
+                                                            0xFF181059,
+                                                          ),
+                                                        ),
+                                                  )
+                                                else
+                                                  Image.asset(
+                                                    'assets/images/google_logo.png',
+                                                    height: 20,
+                                                    width: 20,
+                                                    errorBuilder:
+                                                        (
+                                                          context,
+                                                          error,
+                                                          stackTrace,
+                                                        ) => ShaderMask(
+                                                          shaderCallback: (bounds) =>
+                                                              const LinearGradient(
+                                                                colors: [
+                                                                  Color(
+                                                                    0xFF181059,
+                                                                  ),
+                                                                  Color(
+                                                                    0xFF181059,
+                                                                  ),
+                                                                  Color(
+                                                                    0xFF1773CF,
+                                                                  ),
+                                                                ],
+                                                                stops: [
+                                                                  0.0,
+                                                                  0.30,
+                                                                  1.0,
+                                                                ],
+                                                                begin: Alignment
+                                                                    .topCenter,
+                                                                end: Alignment
+                                                                    .bottomCenter,
+                                                              ).createShader(
+                                                                bounds,
+                                                              ),
+                                                          child: const Text(
+                                                            'G',
+                                                            style: TextStyle(
+                                                              fontSize: 18,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color:
+                                                                  Colors.white,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                  ),
+                                                const SizedBox(width: 10),
+                                                const Text(
+                                                  'الاستمرار مع Google',
+                                                  style: TextStyle(
+                                                    fontFamily:
+                                                        'IBMPlexSansArabic',
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Color(0xFF181059),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 14),
+
+                                        Center(
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Text(
+                                                'هل لديك حسـاب؟ ',
                                                 style: TextStyle(
                                                   fontFamily:
                                                       'IBMPlexSansArabic',
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Colors.white,
+                                                  fontSize: 13,
+                                                  color: Color(0xFF6B7280),
+                                                ),
+                                              ),
+                                              GestureDetector(
+                                                onTap: () =>
+                                                    Navigator.pushNamed(
+                                                      context,
+                                                      AppRoutes.login,
+                                                    ),
+                                                child: const Text(
+                                                  'سجّل دخولـــــك',
+                                                  style: TextStyle(
+                                                    fontFamily:
+                                                        'IBMPlexSansArabic',
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Color(0xFF1773CF),
+                                                  ),
                                                 ),
                                               ),
                                             ],
                                           ),
-                                  ),
-                                ),
-                                const SizedBox(height: 29),
-
-                                // ── فاصل "أو" ─────────────────────────
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Divider(
-                                        color: const Color(
-                                          0xFFD1D5DB,
-                                        ).withValues(alpha: 0.8),
-                                        thickness: 1,
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 15,
-                                      ),
-                                      child: Text(
-                                        'أو',
-                                        style: TextStyle(
-                                          fontFamily: 'IBMPlexSansArabic',
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w400,
-                                          color: const Color(
-                                            0xFF6B7280,
-                                          ).withValues(alpha: 0.8),
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Divider(
-                                        color: const Color(
-                                          0xFFD1D5DB,
-                                        ).withValues(alpha: 0.8),
-                                        thickness: 1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 29),
-
-                                // ── زر الاستمرار مع Google ────────────
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: OutlinedButton(
-                                    onPressed: _isLoading
-                                        ? null
-                                        : _continueWithGoogle,
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 15,
-                                      ),
-                                      side: const BorderSide(
-                                        color: Color(0xFFD1D5DB),
-                                        width: 1.5,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Image.asset(
-                                          'assets/images/google_logo.png',
-                                          height: 20,
-                                          width: 20,
-                                          errorBuilder:
-                                              (
-                                                context,
-                                                error,
-                                                stackTrace,
-                                              ) => ShaderMask(
-                                                shaderCallback: (bounds) =>
-                                                    const LinearGradient(
-                                                      colors: [
-                                                        Color(0xFF181059),
-                                                        Color(0xFF181059),
-                                                        Color(0xFF1773CF),
-                                                      ],
-                                                      stops: [0.0, 0.30, 1.0],
-                                                      begin:
-                                                          Alignment.topCenter,
-                                                      end: Alignment
-                                                          .bottomCenter,
-                                                    ).createShader(bounds),
-                                                child: const Text(
-                                                  'G',
-                                                  style: TextStyle(
-                                                    fontSize: 18,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        const Text(
-                                          'الاستمرار مع Google',
-                                          style: TextStyle(
-                                            fontFamily: 'IBMPlexSansArabic',
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF181059),
-                                          ),
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 14),
-
-                                Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text(
-                                        'هل لديك حسـاب؟ ',
-                                        style: TextStyle(
-                                          fontFamily: 'IBMPlexSansArabic',
-                                          fontSize: 13,
-                                          color: Color(0xFF6B7280),
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        onTap: () => Navigator.pushNamed(
-                                          context,
-                                          AppRoutes.login,
-                                        ),
-                                        child: const Text(
-                                          'سجّل دخولـــــك',
-                                          style: TextStyle(
-                                            fontFamily: 'IBMPlexSansArabic',
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF1773CF),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                if (isActive)
+                                  Positioned(
+                                    top: 16,
+                                    left: 24,
+                                    right: 24,
+                                    child: SignVideoCard(
+                                      key: const ValueKey('sign_signup_card'),
+                                      videoAsset:
+                                          'assets/videos/welcomeVideo.mp4',
+                                      height: videoHeight,
+                                      onClose: () =>
+                                          signLanguageModeNotifier.value =
+                                              false,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),
@@ -1068,6 +1215,7 @@ class _SignupScreenState extends State<SignupScreen>
   }
 
   Widget _buildInputField({
+    Key? key,
     required String hint,
     required IconData icon,
     required TextEditingController controller,
@@ -1079,6 +1227,7 @@ class _SignupScreenState extends State<SignupScreen>
     bool hasError = false,
   }) {
     return TextField(
+      key: key,
       controller: controller,
       focusNode: focusNode,
       keyboardType: keyboardType,

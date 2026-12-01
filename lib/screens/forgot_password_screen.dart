@@ -4,6 +4,9 @@ import 'package:cloud_functions/cloud_functions.dart';
 import '../main.dart';
 import '../services/email_service.dart';
 import '../widgets/field_error_box.dart';
+import '../services/sign_language_mode.dart';
+import '../widgets/sign_language_box.dart';
+import '../widgets/sign_video_card.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -26,6 +29,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
   final _emailController = TextEditingController();
   final _emailFocus = FocusNode();
+  final _emailFieldKey = GlobalKey();
 
   bool _isLoading = false;
   bool _emailSent = false;
@@ -98,6 +102,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     });
   }
 
+  void _scrollToEmailField() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final fieldContext = _emailFieldKey.currentContext;
+      if (!mounted || fieldContext == null) return;
+      Scrollable.ensureVisible(
+        fieldContext,
+        alignment: 0.1,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
   void _startCountdown() {
     _countdown = 15;
     _countdownTimer?.cancel();
@@ -115,8 +132,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   }
 
   Future<void> _sendResetEmail() async {
+    FocusScope.of(context).unfocus();
     _validateEmail(_emailController.text);
-    if (_emailError.isNotEmpty) return;
+    if (_emailError.isNotEmpty) {
+      _scrollToEmailField();
+      return;
+    }
 
     setState(() => _isLoading = true);
 
@@ -127,12 +148,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         _startCountdown();
       }
     } on FirebaseFunctionsException catch (e) {
-      debugPrint('sendPasswordReset failed: code=${e.code} message=${e.message} details=${e.details}');
+      debugPrint(
+        'sendPasswordReset failed: code=${e.code} message=${e.message} details=${e.details}',
+      );
       if (mounted) {
         if (e.code == 'not-found') {
           setState(
             () => _emailError = 'لا يوجد حساب مرتبط بهذا البريد الإلكتروني',
           );
+          _scrollToEmailField();
         } else {
           setState(() => _emailSent = true);
           _startCountdown();
@@ -146,6 +170,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final videoHeight = keyboardInset > 0 ? 140.0 : kSignVideoCardHeight;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -216,36 +242,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                       children: [
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                colors: [
-                                  Color(0xFF181059),
-                                  Color(0xFF181059),
-                                  Color(0xFF1773CF),
-                                ],
-                                stops: [0.0, 0.30, 1.0],
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                              ),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Image.asset(
-                                'assets/images/icon_signLan.png',
-                                color: Colors.white,
-                                colorBlendMode: BlendMode.srcIn,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
+                          child: const SignLanguageToggleButton(),
                         ),
                         Align(
                           alignment: Alignment.centerRight,
@@ -302,14 +299,49 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                         top: 80,
                         left: 0,
                         right: 0,
-                        bottom: 130,
-                        child: Directionality(
-                          textDirection: TextDirection.rtl,
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(24, 80, 24, 20),
-                            child: _emailSent
-                                ? _buildSuccessView()
-                                : _buildFormView(),
+                        bottom: keyboardInset > 0 ? keyboardInset + 16 : 130,
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: signLanguageModeNotifier,
+                          builder: (context, isActive, _) => Directionality(
+                            textDirection: TextDirection.rtl,
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  top: isActive ? videoHeight + 32 : 0,
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: SingleChildScrollView(
+                                    padding: EdgeInsets.fromLTRB(
+                                      24,
+                                      isActive ? 0 : 80,
+                                      24,
+                                      20,
+                                    ),
+                                    child: _emailSent
+                                        ? _buildSuccessView()
+                                        : _buildFormView(),
+                                  ),
+                                ),
+                                if (isActive)
+                                  Positioned(
+                                    top: 16,
+                                    left: 24,
+                                    right: 24,
+                                    child: SignVideoCard(
+                                      key: const ValueKey(
+                                        'sign_forgot_password_card',
+                                      ),
+                                      videoAsset:
+                                          'assets/videos/sign_change_password.mp4',
+                                      height: videoHeight,
+                                      onClose: () =>
+                                          signLanguageModeNotifier.value =
+                                              false,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -387,6 +419,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         _buildInputField(
           hint: 'البريد الإلكتروني',
           icon: Icons.email_outlined,
+          key: _emailFieldKey,
           controller: _emailController,
           focusNode: _emailFocus,
           onChanged: (val) => _validateEmail(val),
@@ -617,6 +650,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   Widget _buildErrorText(String error) => FieldErrorBox(message: error);
 
   Widget _buildInputField({
+    Key? key,
     required String hint,
     required IconData icon,
     required TextEditingController controller,
@@ -625,6 +659,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     bool hasError = false,
   }) {
     return TextField(
+      key: key,
       controller: controller,
       focusNode: focusNode,
       keyboardType: TextInputType.emailAddress,

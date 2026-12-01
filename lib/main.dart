@@ -190,16 +190,21 @@ class NabeehApp extends StatelessWidget {
   }
 }
 
-// ── جذر التطبيق: يقرر بصمت إذا نروح لـ MainScreen أو IntroScreen ───────────────
-// بدون أي شاشة سبلاش تظهر للمستخدمة أول ما تفتح التطبيق.
+// ── جذر التطبيق: يستعيد الجلسة فقط عند تفعيل «تذكرني». ────────────────────────
 class AppRoot extends StatelessWidget {
   const AppRoot({super.key});
 
   Future<bool> _isLoggedIn() async {
     final prefs = await SharedPreferences.getInstance();
     final rememberMe = prefs.getBool('remember_me') ?? false;
-    final user = FirebaseAuth.instance.currentUser;
-    return rememberMe && user != null;
+    final user = await FirebaseAuth.instance.authStateChanges().first;
+
+    if (!rememberMe) {
+      if (user != null) await FirebaseAuth.instance.signOut();
+      return false;
+    }
+
+    return user != null;
   }
 
   @override

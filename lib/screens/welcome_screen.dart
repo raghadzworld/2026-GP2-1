@@ -21,44 +21,6 @@ class WelcomeScreen extends StatelessWidget {
                     constraints: BoxConstraints(minHeight: constraints.maxHeight),
                     child: Column(
                       children: [
-                  // ── زر لغة الإشارة ──────────────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.only(left: 20, top: 12),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [
-                              Color(0xFF181059),
-                              Color(0xFF181059),
-                              Color(0xFF1773CF),
-                            ],
-                            stops: [0.0, 0.30, 1.0],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                          ),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.25),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Image.asset(
-                            'assets/images/icon_signLan.png',
-                            color: Colors.white,
-                            colorBlendMode: BlendMode.srcIn,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
                   SizedBox(height: constraints.maxHeight >= 600 ? 150 : 24),
 
                   // ── شعار نبيه ───────────────────────────────────────────
