@@ -321,6 +321,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           child: Column(
             children: [
               _buildHeader(context),
+              // بوكس لغة الإشارة ثابت فوق (مثل صفحة تسجيل الدخول)
+              _buildSignVideoBox(),
               Expanded(
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator())
@@ -333,7 +335,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildSignVideoBox(),
                               _buildCategoriesCountBadge(_categories.length),
                               const SizedBox(height: 12),
                               _buildSearchField(),
@@ -363,6 +364,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   // ─── بوكس فيديو لغة الإشارة (يظهر فقط لما الوضع مفعّل) ─────────────────────
   Widget _buildSignVideoBox() {
+    // لما ينفتح الكيبورد يصغر البوكس (مثل صفحة تسجيل الدخول)
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return ValueListenableBuilder<bool>(
       valueListenable: signLanguageModeNotifier,
       builder: (context, isActive, _) => AnimatedSize(
@@ -371,10 +374,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         alignment: Alignment.topCenter,
         child: isActive
             ? Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                 child: SignVideoCard(
                   key: const ValueKey('sign_video_card'),
                   videoAsset: _kSignVideoAsset,
+                  height: keyboardOpen ? 140 : kSignVideoCardHeight,
                   onClose: () => signLanguageModeNotifier.value = false,
                 ),
               )
